@@ -2213,7 +2213,7 @@ function syncSettings(){const st={};for(const k in DB.settings)if(!LOCAL_SETTING
 const jsort=v=>Array.isArray(v)?v.map(jsort):(v&&typeof v==='object')?Object.keys(v).sort((a,b)=>a.length-b.length||(a<b?-1:a>b?1:0)).reduce((o,k)=>{if(v[k]!==undefined)o[k]=jsort(v[k]);return o;},{}):v;
 const jcanon=v=>JSON.stringify(jsort(v));
 function snapshot(){const m={};SYNC_KINDS.forEach(k=>(DB[k]||[]).forEach(r=>{if(r&&r.id)m[k+'|'+r.id]=jcanon(r);}));m['settings|settings']=jcanon(syncSettings());m['meta|legs']=jcanon(DB.legs||{});return m;}
-function saveMeta(){lsSet(META_KEY,{user_id:CS.user?.id,email:CS.user?.email,practice:CS.practice&&{id:CS.practice.id,name:CS.practice.name,invite_code:CS.practice.invite_code,gcal_id:CS.practice.gcal_id},role:CS.role,cursor:CS.cursor});lsSet(BASE_KEY,CS.base);}
+function saveMeta(){lsSet(META_KEY,{user_id:CS.user?.id,email:CS.user?.email,practice:CS.practice&&{id:CS.practice.id,name:CS.practice.name,invite_code:CS.practice.invite_code,gcal_id:CS.practice.gcal_id},role:CS.role,cursor:CS.cursor,members:(CS.members||[]).map(m=>({user_id:m.user_id,role:m.role,email:m.email}))});lsSet(BASE_KEY,CS.base);}
 const SYNC_L={local:'Μόνο σε αυτή τη συσκευή',connecting:'Σύνδεση…',syncing:'Συγχρονισμός…',ok:'Συγχρονισμένο',pending:'Αλλαγές προς αποστολή',offline:'Εκτός σύνδεσης — θα σταλούν μόλις βρεθεί internet',error:'Σφάλμα συγχρονισμού'};
 function setSync(s,err){CS.status=s;CS.err=err||'';if(s==='ok')CS.last=new Date();const d=$('syncDot');if(d){d.hidden=!CLOUD_ON;d.dataset.s=s;d.title=SYNC_L[s]+(err?': '+err:'');}const t=$('cloudStatus');if(t)t.textContent=SYNC_L[s]+(s==='ok'&&CS.last?' · '+hhmm(CS.last):'')+(err?' — '+err:'');}
 
@@ -2247,12 +2247,12 @@ async function cloudPull(full){if(!CS.practice||!navigator.onLine)return 0;
   if(changed)render();
   return changed;}
 function schedulePull(ms){clearTimeout(CS.pullT);CS.pullT=setTimeout(async()=>{try{await cloudPull(false);await cloudPush();}catch(e){setSync('error',e.message);}},ms||700);}
-async function startSync(full){setSync('syncing');try{await cloudPull(full);CS.fresh=false;await cloudPush();loadMembers();}catch(e){console.warn(e);setSync(navigator.onLine?'error':'offline',e.message);}
+async function startSync(full){setSync('syncing');loadMembers();try{await cloudPull(full);CS.fresh=false;await cloudPush();}catch(e){console.warn(e);setSync(navigator.onLine?'error':'offline',e.message);}
   if(CS.chan)sb.removeChannel(CS.chan);
   CS.chan=sb.channel('hs-'+CS.practice.id).on('postgres_changes',{event:'*',schema:'public',table:'hs_records',filter:'practice_id=eq.'+CS.practice.id},()=>schedulePull(600)).subscribe();
-  clearInterval(CS.timer);CS.timer=setInterval(()=>schedulePull(10),60000);renderCloud();}
+  clearInterval(CS.timer);CS.timer=setInterval(()=>{schedulePull(10);if(!(CS.members||[]).length)loadMembers();},60000);renderCloud();}
 addEventListener('online',()=>{if(CS.practice)schedulePull(100);});addEventListener('offline',()=>{if(CS.practice)setSync('offline');});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CS.practice)schedulePull(100);});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CS.practice){schedulePull(100);loadMembers();}});
 
 /* ---- αρχεία: τοπική cache (IndexedDB) + ιδιωτικό Storage ---- */
 const _dbAll=dbAll,_dbPut=dbPut,_dbDel=dbDel;
@@ -2305,18 +2305,18 @@ async function setupJoin(auto){const code=$('setupCode').value.trim().toUpperCas
 function freshDB(){const d={clients:[],sessions:[],packages:[],docs:[],expenses:[],settings:{name:'',fee:50,dur:50,tpl:'',msg:'sms',pin:'',theme:'auto',lastBackup:'',afm:'',doy:'',prof:'',lic:'',seat:'',rcptNo:1,vat:true,noShow:false,localHol:true}};d.settings.pin=DB.settings.pin;d.settings.theme=DB.settings.theme;return d;}
 async function afterLogin(user){CS.user=user;const meta=lsGet(META_KEY);let pr=null,role=null;
   try{const {data,error}=await sb.from('hs_members').select('role,practice:hs_practices(id,name,invite_code,max_members,gcal_id,gcal_error)').eq('user_id',user.id).maybeSingle();if(error)throw error;if(data){pr=data.practice;role=data.role;}}
-  catch(e){if(meta&&meta.user_id===user.id&&meta.practice){hideAuth();CS.practice=meta.practice;CS.role=meta.role;CS.cursor=meta.cursor;CS.base=lsGet(BASE_KEY)||{};setSync('offline');startSync(false);return;}
+  catch(e){if(meta&&meta.user_id===user.id&&meta.practice){hideAuth();CS.practice=meta.practice;CS.role=meta.role;CS.cursor=meta.cursor;if(Array.isArray(meta.members))CS.members=meta.members;CS.base=lsGet(BASE_KEY)||{};setSync('offline');startSync(false);return;}
     showAuth('login');return authMsg(AUTH_ERR(e),1);}
   if(!pr)return showSetup();hideAuth();await enterPractice(pr,role,meta);}
-async function enterPractice(pr,role,meta){CS.practice=pr;CS.role=role;const same=meta&&meta.practice&&meta.practice.id===pr.id&&meta.user_id===CS.user.id;
+async function enterPractice(pr,role,meta){CS.practice=pr;CS.role=role;const same=meta&&meta.practice&&meta.practice.id===pr.id&&meta.user_id===CS.user.id;if(same&&Array.isArray(meta.members)&&meta.members.length&&!(CS.members||[]).length)CS.members=meta.members;
   if(same){CS.cursor=meta.cursor;CS.base=lsGet(BASE_KEY)||{};}
   else{CS.cursor=null;CS.base={};CS.fresh=true;let count=0;try{const r=await sb.from('hs_records').select('id',{count:'exact',head:true}).eq('practice_id',pr.id).eq('deleted',false).neq('kind','settings').neq('kind','meta');count=r.count||0;}catch(e){}
     const localHas=DB.clients.length+DB.sessions.length+DB.expenses.length;
     // τα τοπικά δεν ανεβαίνουν «τυφλά»: κρατιούνται και προτείνεται συγχώνευση μετά τη λήψη του ιατρείου
     if(localHas&&!DB.demo&&!lsGet(LEGACY_KEY))lsSet(LEGACY_KEY,{at:new Date().toISOString(),db:DB});DB=freshDB();_saveLocal();}
   saveMeta();render();await startSync(!same);if(CS.role==='owner')gcalCheck(true);renderImport();setTimeout(()=>offerLegacy(false),600);}
-async function loadMembers(){if(!CS.practice)return;try{const {data}=await sb.from('hs_members').select('user_id,role,email').eq('practice_id',CS.practice.id).order('created_at');CS.members=data||[];
-    const {data:p}=await sb.from('hs_practices').select('id,name,invite_code,max_members,gcal_id,gcal_error').eq('id',CS.practice.id).maybeSingle();if(p){CS.practice=p;saveMeta();}}catch(e){}renderCloud();render();}
+async function loadMembers(){if(!CS.practice)return;clearTimeout(CS.memT);try{const {data,error}=await sb.from('hs_members').select('user_id,role,email').eq('practice_id',CS.practice.id).order('created_at');if(error||!data||!data.length)throw error||new Error('no_members');CS.members=data;_tsMemo.v=null;saveMeta();
+    const {data:p}=await sb.from('hs_practices').select('id,name,invite_code,max_members,gcal_id,gcal_error').eq('id',CS.practice.id).maybeSingle();if(p){CS.practice=p;saveMeta();}}catch(e){console.warn('members',e);CS.memT=setTimeout(loadMembers,15000);}renderCloud();render();}
 async function newInvite(){try{const {data,error}=await sb.rpc('hs_new_invite_code',{p:CS.practice.id});if(error)throw error;CS.practice.invite_code=data;saveMeta();renderCloud();toast('Νέος κωδικός πρόσκλησης');}catch(e){toast(AUTH_ERR(e));}}
 async function removeMember(uid){const m=CS.members.find(x=>x.user_id===uid);if(!await ask(`Αφαίρεση του ${m?.email||'χρήστη'} από το ιατρείο;`))return;
   const {error}=await sb.from('hs_members').delete().eq('practice_id',CS.practice.id).eq('user_id',uid);toast(error?AUTH_ERR(error):'Αφαιρέθηκε');loadMembers();}
