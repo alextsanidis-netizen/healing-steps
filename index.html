@@ -402,6 +402,8 @@ td .btn{padding:5px 10px;font-size:12px} td.right{white-space:nowrap}
 .mv-notify{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px;text-transform:none;letter-spacing:0;font-family:inherit}.mv-notify input{width:auto;margin:0}
 .auth-invite{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:var(--brand-soft);font-size:14px;line-height:1.4}.auth-invite code{font:700 13px var(--f-mono);letter-spacing:.08em}
 .k-link-box{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.grev-bar{display:flex;align-items:center;gap:8px;width:100%;text-align:left;margin:0 0 12px;padding:12px 14px;border-radius:16px;border:1px solid var(--accent);background:var(--brand-soft);color:var(--text);font:inherit;font-size:14px;cursor:pointer}.grev-bar span{margin-left:auto;color:var(--accent);font-weight:600;white-space:nowrap}
+.grev-item{padding:12px;border:1px solid var(--line);border-radius:14px;margin-bottom:10px}.grev-t{font-weight:700;font-size:15px}
 </style>
 </head>
 <body>
@@ -467,6 +469,7 @@ td .btn{padding:5px 10px;font-size:12px} td.right{white-space:nowrap}
       <a class="btn sm primary" id="routeBtn" target="_blank" href="#">🗺️ Διαδρομή ημέρας</a>
     </div>
   </div>
+  <div id="gRevBar" class="noprint" hidden></div>
   <div id="todayBanner"></div>
   <div id="todayList"></div>
   <div class="card noprint" id="celebBox" style="display:none">
@@ -540,6 +543,7 @@ td .btn{padding:5px 10px;font-size:12px} td.right{white-space:nowrap}
   <div class="card" id="cloudCard" hidden></div>
   <div class="card" id="teamCard" hidden></div>
   <div class="card" id="gcalCard" hidden></div>
+  <div class="card" id="gInCard" hidden></div>
   <div class="card" id="importCard">
     <h3 style="margin:0">📥 Μεταφορά & εισαγωγή</h3>
     <p class="small muted" style="margin:6px 0 10px">Ό,τι εισάγεις <b>προστίθεται</b> στους πελάτες και τις συνεδρίες που υπάρχουν — δεν σβήνεται τίποτα.</p>
@@ -912,6 +916,15 @@ td .btn{padding:5px 10px;font-size:12px} td.right{white-space:nowrap}
   </div>
 </div>
 
+<!-- ===== MODAL: GOOGLE ΠΡΟΣ ΕΠΙΒΕΒΑΙΩΣΗ ===== -->
+<div class="modal-bg" id="mGRev" onclick="if(event.target===this)closeM('mGRev')">
+  <div class="modal" style="max-width:500px">
+    <div class="head"><h2>❓ Από το Google — ποιος είναι;</h2><button class="btn sm ghost" onclick="closeM('mGRev')">✕</button></div>
+    <p class="small muted" style="margin:0 0 10px">Αυτά τα ραντεβού δεν τα αναγνώρισα με σιγουριά. Διάλεξε μία φορά — θα το θυμάμαι.</p>
+    <div id="grevBody"></div>
+  </div>
+</div>
+
 <div class="modal-bg" id="mAsk" onclick="if(event.target===this)this._cancel&&this._cancel()">
   <div class="modal ask" role="dialog" aria-modal="true" aria-labelledby="askMsg">
     <h2 id="askTitle" hidden></h2>
@@ -1031,8 +1044,8 @@ function go(v){view=v;document.querySelectorAll('.view').forEach(e=>e.classList.
 function openM(id){$(id).classList.add('open');} function closeM(id){$(id).classList.remove('open');}
 
 /* ================= RENDER ================= */
-function render(){$('hdrSub').textContent=DB.settings.name||'';
-  if(view==='today')renderToday();if(view==='cal')renderCal();if(view==='clients')renderClients();if(view==='fin')renderFin();if(view==='set')renderSet();}
+function render(){$('hdrSub').textContent=DB.settings.name||'';try{renderGRevBar();}catch(e){}
+  if(view==='today')renderToday();if(view==='cal')renderCal();if(view==='clients')renderClients();if(view==='fin')renderFin();if(view==='set'){renderSet();try{renderGIn();}catch(e){}}}
 
 /* ---- ΣΗΜΕΡΑ ---- */
 let todayOffset=0;
@@ -1385,9 +1398,9 @@ function icsParse(txt){const lines=icsUnfold(txt);const evs=[];let cur=null;
     const s0=wMs(e.start);if(s0==null)continue;let dur=e.end&&!e.end.allDay?Math.round((wMs(e.end)-s0)/60000):0;
     if(!dur&&e.dur){const m=e.dur.match(/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?/);if(m)dur=(+(m[1]||0))*1440+(+(m[2]||0))*60+(+(m[3]||0));}
     if(!dur||dur<0||dur>12*60)dur=dur>12*60?0:(DB.settings.dur||50);if(!dur)continue;
-    const exs=new Set(e.ex.map(wMs));const push=ms=>{if(ms<lo||ms>hi||exs.has(ms))return;if(!e.rid&&overrides.has(e.uid+'|'+ms))return;const a=athens(ms);
-      out.push({key:(e.uid||e.title)+'|'+ms,title:e.title,loc:e.loc||'',desc:e.desc||'',date:a.date,time:a.time,dur,ms});};
-    if(!e.rrule||e.rid){push(s0);continue;}
+    const exs=new Set(e.ex.map(wMs));const U=e.uid||e.title;const push=(ms,sid)=>{if(ms<lo||ms>hi||exs.has(ms))return;if(!e.rid&&overrides.has(e.uid+'|'+ms))return;const a=athens(ms);
+      out.push({key:U+'|'+ms,sid:sid||(U+'|'+ms),uid:U,single:!e.rrule&&!e.rid,title:e.title,loc:e.loc||'',desc:e.desc||'',date:a.date,time:a.time,dur,ms});};
+    if(!e.rrule||e.rid){push(s0,e.rid?U+'|'+wMs(e.rid):U);continue;}
     const R={};e.rrule.split(';').forEach(x=>{const [a,b]=x.split('=');R[a.toUpperCase()]=b;});const iv=Math.max(1,+R.INTERVAL||1);let cnt=+R.COUNT||0;
     const until=R.UNTIL?wMs(icsDate('X:'+R.UNTIL)[0]):Infinity;const w=e.start;const tz=w.utc?'UTC':w.tz;
     const mk=(y,m,d)=>w.utc?Date.UTC(y,m-1,d,w.hh,w.mi):wallToMs({y,m,d,hh:w.hh,mi:w.mi},tz);
@@ -1400,7 +1413,7 @@ function icsParse(txt){const lines=icsUnfold(txt);const evs=[];let cur=null;
         if(R.BYMONTHDAY)dd=+R.BYMONTHDAY;else if(days.length){const mm=days[0].match(/^(-?\d)?(\w\w)$/)||[0,'1',days[0].slice(-2)];const nth=+(mm[1]||1),dw=DOW[mm[2]];
           if(nth>0){const f=new Date(Date.UTC(y,m-1,1));dd=1+((dw-f.getUTCDay()+7)%7)+(nth-1)*7;}else{const l=new Date(Date.UTC(y,m,0));dd=l.getUTCDate()-((l.getUTCDay()-dw+7)%7);}}else dd=w.d;
         const last=new Date(Date.UTC(y,m,0)).getUTCDate();if(dd>=1&&dd<=last&&!emit(mk(y,m,dd)))break;m+=iv;while(m>12){m-=12;y++;}}}
-    else push(s0);}
+    else push(s0,U);}
   return out;}
 // ραντεβού που έγραψε η ίδια η εφαρμογή στο Google (ημερολόγιο «Healing Steps») — δεν ξαναμπαίνουν
 const icsOwn=e=>/^hs[0-9a-f]{40}(@|$)/i.test(e.uid||'')||/healing-steps\.vercel\.app/.test(e.desc||'');
@@ -1431,6 +1444,43 @@ function icsMatch(title){const k=nrm(title),t=' '+k+' ',tt=nmTok(title),role=nmR
 // για «νέος πελάτης»: υπάρχει κάποιος που μοιάζει; (μόνο υπόδειξη, δεν επιλέγεται αυτόματα)
 function icsLike(title){const tt=nmTok(title);let best=null,s=0;for(const c of DB.clients){const v=nameScore(tt,cliTok(c));if(v>s){s=v;best=c;}}return best;}
 const addAka=(c,k)=>{k=nrm(k);if(!c||!k||k===nameKey(c.first,c.last))return;c.aka=c.aka||[];if(!c.aka.includes(k))c.aka.push(k);};
+/* ---- Google Calendar → εφαρμογή: «έξυπνη» αντιστοίχιση τίτλου ραντεβού με πελάτη ---- */
+const G_HON=/^(κ|κα|κοσ|κυρια|κυριοσ|κυρ|mr|mrs|ms)$/;
+const G_NOTE=/\b(ωρα εκτιμηση|εκτιμηση|ωρα|δευτερα|τριτη|τεταρτη|πεμπτη|παρασκευη|σαββατο|κυριακη|πρωι|απογευμα|βραδυ|νεοσ|νεα|1οσ|2οσ|1η|2η|1η φορα|πρωτη φορα|αξιολογηση)\b/g;
+const G_ACT=/(γυμναστ|gym|πυγμαχ|σχολη|σχολ |μαθημα|πρακτικ|παρτι|party|γενεθλ|birthday|γιατρ|οδοντ|meeting|συναντ|ρεπο|διακοπ|αδεια|προσωπικ|αργια|holiday|εξετασ|εξεταση|γαμοσ|βαφτισ|κηδεια|μνημοσ|ταξιδ|αεροδρ|πτηση|flight|σουπερ μαρκετ|ψωνια|τραπεζα|εφορια|σεμιναρ|webinar|συνεδριο)/;
+const G_NICK=[['giorgos','georgios','giorgis','giorikas','george'],['kostas','konstantinos','kostis','dinos','kotsos'],['nikos','nikolaos','nikolas','nikolakis'],['giannis','ioannis','giannakis','gianis','iannis','john'],['dimitris','dimitrios','mitsos','mimis','takis'],['panagiotis','panos','giotis','notis'],['vasilis','vasilios','vasos','vaggelis_no'],['thanasis','athanasios','sakis','thanos','nasos'],['christos','xristos','christakis','chris'],['manolis','emmanuil','manos'],['michalis','michail','mixalis','mike'],['spiros','spiridon'],['sotiris','sotirios','sotos'],['tasos','anastasios'],['lefteris','eleftherios'],['stratos','efstratios'],['stavros','stavrakis'],['alexandros','alexis','alekos','alex','aleksandros','aleksis','alekos'],['theodoros','thodoris','thodoros','doros'],['evangelos','vaggelis','vagelis','evaggelos'],['grigoris','grigorios'],['ilias','elias'],['pavlos','paul'],['petros','peter'],['maria','mairi','mari','marika','mary'],['eleni','elena','lena','lenio','elenitsa'],['aikaterini','katerina','katia','kaiti','katina'],['anastasia','tasia','natasa','sia'],['vasiliki','vaso','viki','vicky','vasoula'],['georgia','gogo','giorgia'],['konstantina','dina','ntina','kostantina'],['panagiota','giota','nota','panagiotitsa'],['evangelia','eva','evi_no','litsa'],['christina','tina','xristina'],['ioanna','gianna','joanna','ioana'],['dimitra','mitsa','dimitroula'],['paraskevi','vouli','evi','voula'],['kiriaki','kiki','koula_no'],['sofia','sofi','sofaki'],['theodora','dora'],['charikleia','charoula','chara','xaroula'],['eleftheria','lefteria','ria'],['kalliopi','popi'],['angeliki','aggeliki','kiki_no','agelikí'],['stamatia','matina'],['efthimia','effie','fimi'],['nelli','neli','nelly']];
+const gSk=w=>nmLat(w).replace(/ch|kh|ks/g,'x').replace(/^h/,'x').replace(/ts/g,'tz').replace(/(.)\1/g,'$1');
+const G_CANON=(()=>{const m=new Map();G_NICK.forEach(g=>{const c=gSk(g[0]);g.forEach(n=>{if(!/_no$/.test(n))m.set(gSk(n),c);});});return m;})();
+// τίτλος → {core:[λέξεις εκτός παρενθέσεων], par:[λέξεις μέσα σε παρενθέσεις], hon:είχε «Κ.»}
+function gParse(s){s=String(s||'');const par=[];s.replace(/\(([^)]*)\)/g,(m,x)=>{par.push(x);return ' ';});const core=s.replace(/\([^)]*\)/g,' ');
+  const tk=t=>nrm(t).replace(G_NOTE,' ').split(' ').filter(w=>w&&w.length>=2&&!G_HON.test(w)&&!ICS_FILLER.test(w)&&!NM_STOP.test(w)&&!/^\d+$/.test(w)&&w!=='-'&&w!=='_').map(gSk).filter(w=>w.length>=2);
+  return {core:tk(core),par:tk(par.join(' ')),hon:nrm(core).split(' ').some(w=>G_HON.test(w))};}
+const gKey=s=>{const p=gParse(s);return [...p.core,...p.par].join(' ');};
+const gStem=w=>w.replace(/(oun|ous|on|is|as|os|es|ou|a|i|o|e|s)$/,'');
+function gLev(a,b){if(Math.abs(a.length-b.length)>2)return 9;const d=Array.from({length:a.length+1},(_,i)=>[i]);for(let j=1;j<=b.length;j++)d[0][j]=j;
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++){d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);}return d[a.length][b.length];}
+// ομοιότητα δύο λέξεων 0..1
+function gSim(a,b){if(a===b)return 1;const ca=G_CANON.get(a),cb=G_CANON.get(b);if(ca&&ca===cb)return .95;
+  if(a.length>=4&&b.length>=4&&gStem(a)===gStem(b))return .85;const L=Math.min(a.length,b.length),e=gLev(a,b);
+  if((L>=5&&e<=1)||(L>=9&&e<=2))return .82;if(L>=6&&a.slice(0,5)===b.slice(0,5))return .55;return 0;}
+const gCli=c=>{const p=gParse(`${c.first||''} ${c.last||''}`);return {...p,all:[...p.core,...p.par]};};
+// βαθμολογία πελάτη για έναν τίτλο
+function gScore(T,c){const C=gCli(c);if(!C.core.length&&!C.par.length)return {pts:0,full:false};let pts=0,hit=0;const used=new Set();
+  for(const t of T.core){let b=0,bi=-1;C.all.forEach((x,i)=>{if(used.has(i))return;const v=gSim(t,x)*(i<C.core.length?1:.8);if(v>b){b=v;bi=i;}});if(b>=.8){used.add(bi);hit++;pts+=10*b;}else if(b>=.55)pts+=3;}
+  let ph=0;for(const t of T.par){let b=0,bi=-1;C.all.forEach((x,i)=>{if(used.has(i))return;const v=gSim(t,x);if(v>b){b=v;bi=i;}});if(b>=.8){used.add(bi);ph++;pts+=4*b;}}
+  const full=T.core.length>0&&hit===T.core.length;const cHit=[...used].filter(i=>i<C.core.length).length;const cfull=C.core.length>0&&cHit===C.core.length;
+  if(full)pts+=5;if(cfull&&full)pts+=3;if(T.hon&&C.hon)pts+=1;return {pts,full,hit,ph};}
+// → {type:'client'|'act'|'skip'|'review', client, cands:[...]}
+function gMatch(title){const T=gParse(title),k=[...T.core,...T.par].join(' ');const map=DB.settings.gcalMap||{};
+  if(map[k]){const v=map[k];if(v==='act'||v==='skip')return {type:v,cands:[]};const c=client(v);if(c)return {type:'client',client:c,cands:[c],why:'learned'};}
+  const kn=nrm(title);for(const c of DB.clients){if(c.status==='closed')continue;if((c.aka||[]).some(a=>a===kn||gKey(a)===k))return {type:'client',client:c,cands:[c],why:'aka'};}
+  if(G_ACT.test(kn))return {type:'act',cands:[]};
+  if(!T.core.length&&!T.par.length)return {type:'review',cands:[]};
+  const sc=DB.clients.filter(c=>c.status!=='closed').map(c=>({c,...gScore(T,c)})).filter(x=>x.pts>=6).sort((a,b)=>b.pts-a.pts);
+  const top=sc[0],sec=sc[1];
+  if(top&&top.full&&(!sec||!sec.full||top.pts-sec.pts>=4))return {type:'client',client:top.c,cands:[top.c],why:'name'};
+  return {type:'review',cands:sc.slice(0,4).map(x=>x.c)};}
+
 function icsGroup(){const g=new Map();ICS.occ.forEach(o=>{const k=nrm(o.title);if(!g.has(k))g.set(k,{k,title:o.title,occ:[],loc:''});const x=g.get(k);x.occ.push(o);if(o.loc&&!x.loc)x.loc=o.loc;});
   ICS.groups=[...g.values()].sort((a,b)=>b.occ.length-a.occ.length);
   ICS.groups.forEach(x=>{const c=icsMatch(x.title);x.sel=c?c.id:(ICS_SKIP.test(nrm(x.title))?'skip':'new');x.like=c?null:icsLike(x.title);});}
@@ -2247,7 +2297,7 @@ async function cloudPull(full){if(!CS.practice||!navigator.onLine)return 0;
   if(changed)render();
   return changed;}
 function schedulePull(ms){clearTimeout(CS.pullT);CS.pullT=setTimeout(async()=>{try{await cloudPull(false);await cloudPush();}catch(e){setSync('error',e.message);}},ms||700);}
-async function startSync(full){setSync('syncing');loadMembers();try{await cloudPull(full);CS.fresh=false;await cloudPush();}catch(e){console.warn(e);setSync(navigator.onLine?'error':'offline',e.message);}
+async function startSync(full){setSync('syncing');loadMembers();setTimeout(ginLoad,1500);try{await cloudPull(full);CS.fresh=false;await cloudPush();}catch(e){console.warn(e);setSync(navigator.onLine?'error':'offline',e.message);}
   if(CS.chan)sb.removeChannel(CS.chan);
   CS.chan=sb.channel('hs-'+CS.practice.id).on('postgres_changes',{event:'*',schema:'public',table:'hs_records',filter:'practice_id=eq.'+CS.practice.id},()=>schedulePull(600)).subscribe();
   clearInterval(CS.timer);CS.timer=setInterval(()=>{schedulePull(10);if(!(CS.members||[]).length)loadMembers();},60000);renderCloud();}
@@ -2450,6 +2500,106 @@ async function intakeSend(){const c=client(INTAKE.S.cid);if(!c)return;const b=$(
   let r;try{r=await sb.rpc('hs_intake_submit',{p_token:INTAKE.token,p_data:c});}catch(e){r={error:e};}
   if(r.error){toast(inErr(r.error.message));if(b){b.disabled=false;b.textContent='📨 Αποστολή στον θεραπευτή';}if(/used|expired|invalid/.test(r.error.message||'')){$('kiosk').innerHTML=intakeCard(`<h1>Ωχ!</h1><p class="muted" style="margin:0">${esc(inErr(r.error.message))}</p>`);}return;}
   INTAKE.sent=true;renderKiosk();}
+
+/* ================= GOOGLE CALENDAR → ΕΦΑΡΜΟΓΗ (αυτόματα: νέα, μετακινήσεις, ακυρώσεις) ================= */
+const GIN={busy:false,has:false,info:null,timer:null,last:null,err:''};
+try{GIN.last=JSON.parse(localStorage.getItem('hs_gin')||'null');}catch(e){}
+const GIN_ERR={no_feed:'Δεν έχει συνδεθεί ημερολόγιο.',bad_url:'Δεν είναι σωστό link — χρειάζεται η «Μυστική διεύθυνση σε μορφή iCal» (τελειώνει σε .ics).',not_found:'Το Google δεν βρήκε το ημερολόγιο — μήπως άλλαξε η μυστική διεύθυνση; Αντέγραψέ την ξανά.',not_ics:'Το link δεν επιστρέφει ημερολόγιο.',fetch_failed:'Δεν ήταν δυνατή η σύνδεση με το Google.'};
+const ginErr=e=>GIN_ERR[e]||('Σφάλμα: '+(e||'άγνωστο'));
+async function ginCall(url){const {data,error}=await sb.functions.invoke('hs-ical',{body:url?{url}:{}});if(error)throw error;return data||{};}
+async function ginLoad(){if(!(CLOUD_ON&&CS.practice&&CS.user))return;try{const {data}=await sb.from('hs_gcal_feeds').select('calname,last_ok,last_error,updated_at').eq('user_id',CS.user.id).maybeSingle();GIN.has=!!data;GIN.info=data||null;}catch(e){}
+  renderGIn();clearInterval(GIN.timer);if(GIN.has){GIN.timer=setInterval(()=>gcalInSync(false),5*60000);gcalInSync(false);}}
+// εφαρμόζει τα ραντεβού του Google στην εφαρμογή — επιστρέφει μετρητές
+function ginApply(occ){const me=CS.user.id,today=isoOf(new Date()),from=addDays(today,-30),hiD=addDays(today,182);
+  const bySid=new Map(),byKey=new Map(),byUid=new Map();
+  DB.sessions.forEach(s=>{if(s.gsid)bySid.set(s.gsid,s);else if(s.gcalKey){byKey.set(s.gcalKey,s);const u=s.gcalKey.split('|')[0];if(!byUid.has(u))byUid.set(u,[]);byUid.get(u).push(s);}});
+  const r={add:0,mov:0,can:0,link:0,rev:0},seen=new Set();
+  const setG=(s,o,snap)=>{s.gsid=o.sid;s.gsnap=snap;s.gsrc=s.gsrc||me;if(!s.gcalKey)s.gcalKey=o.key;};
+  const applyG=(s,o)=>{if(s.status==='done')return false;let ch=false;if(s.date!==o.date||s.time!==o.time||+s.dur!==+o.dur){s.date=o.date;s.time=o.time;s.dur=o.dur;ch=true;}
+    if(s.status==='cancel'&&s.gcancel){s.status='planned';delete s.gcancel;ch=true;}if(s.kind==='activity'){const t=(s.greview?'❓ ':'')+o.title;if(s.title!==t){s.title=t;s.gtitle=o.title;ch=true;}}return ch;};
+  for(const o of occ){if(o.date<from)continue;seen.add(o.sid);const snap=[o.date,o.time,o.dur,o.title].join('|');
+    let s=bySid.get(o.sid);
+    if(s){if(s.gsnap!==snap){if(applyG(s,o))r.mov++;s.gsnap=snap;r.link++;}continue;}
+    s=byKey.get(o.key);if(s&&!s.gsid){setG(s,o,snap);r.link++;continue;}
+    s=byKey.get(o.sid)||(o.single&&(byUid.get(o.uid)||[]).find(x=>!x.gsid));
+    if(s&&!s.gsid){setG(s,o,snap);r.link++;if(s.date>=today&&applyG(s,o))r.mov++;continue;}
+    const m=gMatch(o.title);if(m.type==='skip')continue;
+    if(m.client){const tw=DB.sessions.find(x=>!x.gsid&&x.clientId===m.client.id&&x.date===o.date&&x.status!=='cancel'&&Math.abs(mins(x.time||'00:00')-mins(o.time))<=60);if(tw){setG(tw,o,snap);r.link++;continue;}}
+    else{const tw=DB.sessions.find(x=>!x.gsid&&x.kind==='activity'&&x.date===o.date&&x.time===o.time&&nrm(x.title)===nrm(o.title));if(tw){setG(tw,o,snap);r.link++;continue;}}
+    if(o.date<today)continue;
+    const id='g'+h53(CS.practice.id+'|'+o.sid).toString(36);if(DB.sessions.some(x=>x.id===id))continue;
+    const base={id,by:me,date:o.date,time:o.time,dur:o.dur,status:'planned',gsid:o.sid,gsnap:snap,gsrc:me,gcalKey:o.key,gtitle:o.title};
+    if(m.type==='client'){const c=m.client;DB.sessions.push({...base,clientId:c.id,type:(o.loc||c.addr)?'home':'office',fee:+c.fee||+DB.settings.fee||0,paid:false,pay:'Μετρητά',mood:'',subj:'',obs:'',int:'',plan:''});}
+    else{const rv=m.type==='review';DB.sessions.push({...base,kind:'activity',clientId:'',title:(rv?'❓ ':'')+o.title,addr:o.loc||'',note:'',type:'activity',fee:0,paid:false,...(rv?{greview:{cands:m.cands.map(c=>c.id)}}:{})});if(rv)r.rev++;}
+    r.add++;}
+  // διαγράφηκε στο Google → ακύρωση (μόνο μελλοντικά, μόνο όσα ήρθαν/συνδέθηκαν από το δικό μου ημερολόγιο)
+  if(occ.length)DB.sessions.forEach(s=>{if(s.gsid&&s.gsrc===me&&!seen.has(s.gsid)&&s.date>=today&&s.date<=hiD&&s.status==='planned'){s.status='cancel';s.gcancel=true;r.can++;}});
+  return r;}
+async function gcalInSync(manual){if(!(CLOUD_ON&&CS.practice&&CS.user)||GIN.busy)return;if(!GIN.has&&!manual)return;GIN.busy=true;renderGIn();
+  try{const d=await ginCall();if(!d.ok){GIN.err=d.error||'';if(manual)toast('📅 '+ginErr(d.error));return;}
+    const occ=icsParse(d.ics||'');const r=ginApply(occ);GIN.err='';GIN.last={at:Date.now(),...r,n:occ.length};try{localStorage.setItem('hs_gin',JSON.stringify(GIN.last));}catch(e){}
+    if(r.add||r.mov||r.can||r.link){save();render();}
+    const parts=[r.add&&`${r.add} νέα`,r.mov&&`${r.mov} αλλαγές`,r.can&&`${r.can} ακυρώσεις`].filter(Boolean);
+    if(parts.length||manual)toast('📅 Google: '+(parts.join(' · ')||'όλα ενημερωμένα')+(r.rev?` · ${r.rev} θέλουν επιβεβαίωση`:''));}
+  catch(e){GIN.err=e.message||String(e);if(manual)toast('📅 Google: '+GIN.err);}finally{GIN.busy=false;renderGIn();renderGRevBar();}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&GIN.has&&(!GIN.last||Date.now()-GIN.last.at>120000))gcalInSync(false);});
+
+/* ---- ρυθμίσεις: σύνδεση ημερολογίου ---- */
+function renderGIn(){const box=$('gInCard');if(!box)return;box.hidden=!(CLOUD_ON&&CS.practice);if(box.hidden)return;
+  const L=GIN.last,ago=L?Math.max(0,Math.round((Date.now()-L.at)/60000)):null;
+  if(!GIN.has){box.innerHTML=`<h3>📅 Google Calendar → εφαρμογή</h3>
+    <p class="small muted" style="margin:4px 0 8px">Ό,τι γράφεις ή αλλάζεις στο Google Calendar περνάει αυτόματα εδώ: νέα ραντεβού, μετακινήσεις, ακυρώσεις. Ο πελάτης αναγνωρίζεται από το όνομα, ακόμη κι αν είναι γραμμένο λίγο διαφορετικά. Όταν δεν είναι σίγουρο, σε ρωτάει.</p>
+    <details class="small" style="margin-bottom:8px"><summary><b>Πού βρίσκω το link;</b></summary><ol style="margin:6px 0 0 18px;padding:0;line-height:1.5">
+      <li>Άνοιξε το <b>calendar.google.com</b> (στο κινητό: Chrome → ⋮ → «Έκδοση για υπολογιστές»).</li>
+      <li>⚙️ <b>Ρυθμίσεις</b> → αριστερά, στα «Ρυθμίσεις για τα ημερολόγιά μου», πάτα το ημερολόγιό σου.</li>
+      <li>Κατέβα στο <b>«Ενσωμάτωση ημερολογίου»</b> → <b>«Μυστική διεύθυνση σε μορφή iCal»</b> → αντιγραφή.</li></ol>
+      <div class="muted" style="margin-top:6px">Το link το βλέπεις μόνο εσύ — ούτε ο συνάδελφός σου. Η εφαρμογή μόνο <b>διαβάζει</b> το ημερολόγιο.</div></details>
+    <input id="gInUrl" type="url" autocomplete="off" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics">
+    <button class="btn primary" style="margin-top:8px" id="gInBtn" onclick="ginConnect()">Σύνδεση</button>`;return;}
+  box.innerHTML=`<h3>📅 Google Calendar → εφαρμογή</h3>
+    <div class="small">✅ Συνδεδεμένο${GIN.info?.calname?': <b>'+esc(GIN.info.calname)+'</b>':''}</div>
+    <div class="small muted" style="margin-top:4px">${GIN.busy?'Συγχρονισμός…':L?`Τελευταίος έλεγχος ${ago<1?'μόλις τώρα':'πριν '+ago+'′'}${(L.add||L.mov||L.can)?` · ${L.add} νέα, ${L.mov} αλλαγές, ${L.can} ακυρώσεις`:''}`:'Δεν έχει γίνει ακόμα έλεγχος'}${GIN.err?` · <span style="color:var(--danger)">${esc(ginErr(GIN.err))}</span>`:''}</div>
+    <div class="small muted" style="margin-top:4px">Ελέγχει όταν ανοίγεις την εφαρμογή και κάθε 5 λεπτά όσο είναι ανοιχτή. Τα ραντεβού που φέρνει μπαίνουν στο δικό σου προφίλ.</div>
+    <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn primary sm" ${GIN.busy?'disabled':''} onclick="gcalInSync(true)">🔄 Συγχρονισμός τώρα</button>${gRevGroups().length?`<button class="btn sm" onclick="openGRev()">❓ Προς επιβεβαίωση (${gRevGroups().length})</button>`:''}<button class="btn sm ghost" onclick="ginDisconnect()">Αποσύνδεση</button></div>`;}
+async function ginConnect(){const url=($('gInUrl').value||'').trim();if(!/^https:\/\/calendar\.google\.com\/calendar\/ical\/\S+\.ics$/.test(url))return toast(GIN_ERR.bad_url);
+  const b=$('gInBtn');b.disabled=true;b.textContent='Έλεγχος…';
+  try{const d=await ginCall(url);if(!d.ok){toast('📅 '+ginErr(d.error));return;}
+    const {error}=await sb.from('hs_gcal_feeds').upsert({user_id:CS.user.id,practice_id:CS.practice.id,url,calname:d.name||null,last_ok:new Date().toISOString(),last_error:null,updated_at:new Date().toISOString()});if(error)throw error;
+    GIN.has=true;GIN.info={calname:d.name};toast('📅 Συνδέθηκε'+(d.name?': '+d.name:''));
+    const occ=icsParse(d.ics||'');const r=ginApply(occ);GIN.last={at:Date.now(),...r,n:occ.length};try{localStorage.setItem('hs_gin',JSON.stringify(GIN.last));}catch(e){}save();render();
+    toast(`📅 Από το Google: ${r.link} ήταν ήδη στην εφαρμογή · ${r.add} νέα${r.rev?` · ${r.rev} θέλουν επιβεβαίωση`:''}`);
+    clearInterval(GIN.timer);GIN.timer=setInterval(()=>gcalInSync(false),5*60000);if(r.rev)setTimeout(openGRev,600);}
+  catch(e){toast('Σφάλμα: '+(e.message||e));}finally{if(b){b.disabled=false;b.textContent='Σύνδεση';}renderGIn();renderGRevBar();}}
+async function ginDisconnect(){if(!await ask('Να σταματήσει η μεταφορά από το Google Calendar; Τα ραντεβού που ήδη μπήκαν μένουν.',{title:'Αποσύνδεση Google Calendar',ok:'Αποσύνδεση'}))return;
+  const {error}=await sb.from('hs_gcal_feeds').delete().eq('user_id',CS.user.id);if(error)return toast('Σφάλμα: '+error.message);GIN.has=false;GIN.info=null;clearInterval(GIN.timer);renderGIn();toast('Αποσυνδέθηκε');}
+
+/* ---- επιβεβαίωση αβέβαιων: μία φορά ανά τίτλο, η εφαρμογή το μαθαίνει ---- */
+function gRevGroups(){const g=new Map();DB.sessions.forEach(s=>{if(!s.greview||s.status==='cancel')return;const t=s.gtitle||String(s.title||'').replace(/^❓\s*/,'');const k=gKey(t)||nrm(t);
+  if(!g.has(k))g.set(k,{k,title:t,ss:[],cands:new Set()});const x=g.get(k);x.ss.push(s);(s.greview.cands||[]).forEach(id=>x.cands.add(id));});
+  return [...g.values()].sort((a,b)=>a.ss.map(s=>s.date).sort()[0].localeCompare(b.ss.map(s=>s.date).sort()[0]));}
+function renderGRevBar(){const box=$('gRevBar');if(!box)return;const g=gRevGroups();box.hidden=!g.length;if(!g.length){box.innerHTML='';return;}
+  const n=g.reduce((a,x)=>a+x.ss.length,0);box.innerHTML=`<button class="grev-bar" onclick="openGRev()">❓ <b>${n} ${n===1?'ραντεβού':'ραντεβού'} από το Google</b> — ποιος πελάτης είναι; <span>Επιβεβαίωση ›</span></button>`;}
+function openGRev(){renderGRev();openM('mGRev');}
+function renderGRev(){const g=gRevGroups(),box=$('grevBody');if(!box)return;
+  if(!g.length){box.innerHTML='<div class="empty">Όλα επιβεβαιώθηκαν ✓</div>';return;}
+  const opts=DB.clients.filter(c=>c.status!=='closed').sort((a,b)=>cname(a).localeCompare(cname(b),'el')).map(c=>`<option value="${c.id}">${esc(cname(c))}</option>`).join('');
+  box.innerHTML=g.map((x,i)=>{const ds=x.ss.map(s=>s.date).sort();const cands=[...x.cands].map(client).filter(Boolean).slice(0,4);
+    return `<div class="grev-item"><div class="grev-t">«${esc(x.title)}»</div><div class="small muted">${x.ss.length} ${x.ss.length===1?'ραντεβού':'ραντεβού'} · ${esc(fmtD(ds[0]))}${ds.length>1?' – '+esc(fmtD(ds[ds.length-1])):''}</div>
+      ${cands.length?`<div class="small muted" style="margin-top:8px">Μήπως είναι:</div><div class="mv-chips">${cands.map(c=>`<button type="button" class="chip" onclick="gResolve(${i},'${c.id}')">👤 ${esc(cname(c))}</button>`).join('')}</div>`:''}
+      <select style="margin-top:6px" onchange="if(this.value)gResolve(${i},this.value)"><option value="">${cands.length?'Άλλος πελάτης…':'Διάλεξε πελάτη…'}</option>${opts}</select>
+      <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap"><button class="btn sm" onclick="gResolve(${i},'new')">＋ Νέος πελάτης</button><button class="btn sm" onclick="gResolve(${i},'act')">📌 Δεν είναι πελάτης (δραστηριότητα)</button><button class="btn sm ghost" onclick="gResolve(${i},'skip')">🚫 Να μη μπαίνει</button></div></div>`;}).join('')
+    +`<div class="small muted" style="margin-top:10px">Η επιλογή σου ισχύει για όλα τα ραντεβού με τον ίδιο τίτλο, τώρα και στο μέλλον.</div>`;}
+async function gResolve(i,val){const x=gRevGroups()[i];if(!x)return;const map=Object.assign({},DB.settings.gcalMap||{});
+  if(val==='new'){const p=x.title.replace(/\([^)]*\)/g,' ').replace(/^\s*(κ\.?|κα\.?|κος|κυρία|κύριος)\s+/i,'').trim().split(/\s+/);
+    const c={id:uid(),first:p[0]||x.title,last:p.slice(1).join(' ')||'-',status:'active',created:isoOf(new Date()),phone:'',addr:''};DB.clients.push(c);val=c.id;toast(`Νέος πελάτης: ${cname(c)} — συμπλήρωσε τα στοιχεία του αργότερα`);}
+  if(val==='act'||val==='skip'){map[x.k]=val;
+    if(val==='act')x.ss.forEach(s=>{delete s.greview;s.title=s.gtitle||String(s.title).replace(/^❓\s*/,'');});
+    else{const ids=new Set(x.ss.map(s=>s.id));DB.sessions=DB.sessions.filter(s=>!ids.has(s.id));}}
+  else{const c=client(val);if(!c)return;map[x.k]=c.id;addAka(c,x.title);
+    x.ss.forEach(s=>{const home=!!(s.addr||c.addr);['kind','title','addr','note','greview'].forEach(k=>delete s[k]);Object.assign(s,{clientId:c.id,type:home?'home':'office',fee:+c.fee||+DB.settings.fee||0,paid:false,pay:'Μετρητά',mood:'',subj:'',obs:'',int:'',plan:''});});}
+  DB.settings.gcalMap=map;save();render();renderGRev();renderGRevBar();renderGIn();
+  if(val!=='act'&&val!=='skip')toast(`✓ «${x.title}» → ${cname(client(val))}`);}
+
 /* ================= ΠΡΟΦΙΛ ΘΕΡΑΠΕΥΤΩΝ: κοινοί πελάτες, ξεχωριστό πρόγραμμα/οικονομικά ================= */
 const T_COL=['#2a8cf0','#7c5cff','#0f9d6b','#e0457b','#0891b2'];
 const staffMap=()=>DB.settings.staff||{};
