@@ -1178,7 +1178,7 @@ function mvRender(){const s=DB.sessions.find(x=>x.id===$('mvId').value);if(!s)re
   $('mvOk').disabled=!d||!t||same;$('mvOk').textContent=cl.length?'Μετακίνηση παρ’ όλα αυτά':'Μετακίνηση';}
 function doMove(){const s=DB.sessions.find(x=>x.id===$('mvId').value);if(!s)return;const d=$('mvDate').value,t=$('mvTime').value;if(!d||!t)return toast('Διάλεξε μέρα και ώρα');
   const from={date:s.date,time:s.time||''};s.moved=(s.moved||[]).concat([{from:from.date+' '+from.time,to:d+' '+t,at:new Date().toISOString()}]).slice(-5);
-  s.date=d;s.time=t;if(s.status!=='planned'&&s.status!=='done')s.status='planned';save();closeM('mMove');
+  s.date=d;s.time=t;if(s.gsid)s.gmoved=true;if(s.status!=='planned'&&s.status!=='done')s.status='planned';save();closeM('mMove');
   if(typeof calSel!=='undefined'&&view==='cal'){calSel=d;const nd=new Date(d+'T00:00');calY=nd.getFullYear();calM=nd.getMonth();}
   render();if($('mView').classList.contains('open')&&s.clientId)viewClient(s.clientId);
   toast(`Μετακινήθηκε: ${fmtD(d)} ${t}`);
@@ -1696,7 +1696,8 @@ function cpickInit(id,clientId){const s=id?DB.sessions.find(x=>x.id===id):null;
 const _openSessionCP=openSession;openSession=function(id,dateIso,clientId){_openSessionCP(id,dateIso,clientId);cpickInit(id,clientId);$('sMoveBtn').style.display=$('sCancelBtn').style.display;};
 function sessClientChanged(){const c=client($('sClient').value);if(!$('sId').value&&c?.fee)$('sFeeI').value=c.fee;const cr=c?credits(c.id):0;$('sPkgInfo').textContent=cr>0?`📦 υπόλοιπο προπληρωμής: ${cr}`:'';if(!$('sId').value)$('sPay').value=cr>0?'Πακέτο':'Μετρητά';
   const ds=c?docSummary(c.id,3,true):'';$('sDocsInfo').style.display=ds?'':'none';$('sDocsInfo').innerHTML=ds?`<b>📋 Έγγραφα πελάτη</b><br>${ds}`:'';}
-async function saveSession(){const id=$('sId').value;
+async function saveSession(){const _gid=$('sId').value,_gs=_gid&&DB.sessions.find(x=>x.id===_gid),_gb=_gs?_gs.date+'|'+_gs.time:'';try{return await _saveSessionCore();}finally{const g2=_gid&&DB.sessions.find(x=>x.id===_gid);if(g2&&g2.gsid&&_gb&&_gb!==g2.date+'|'+g2.time&&!g2.gmoved){g2.gmoved=true;save();}}}
+async function _saveSessionCore(){const id=$('sId').value;
   if(curKind==='activity'){const title=$('aTitle').value.trim();if(!title)return toast('Βάλε τίτλο');const addr=$('aAddr').value.trim();const old=id?DB.sessions.find(x=>x.id===id):null;
     const a={kind:'activity',by:selBy(id&&DB.sessions.find(x=>x.id===id)),clientId:'',title,addr,note:$('aNote').value.trim(),date:$('sDate').value,time:$('sTime').value,dur:+$('sDurI').value||0,type:'activity',status:$('sStatus').value==='cancel'?'cancel':'planned',fee:0,paid:false};
     if(!a.date)return toast('Βάλε ημερομηνία');if(old&&old.addr!==addr){a.ll=null;if(DB.legs)for(const k in DB.legs)if(k.split('|').includes(id))delete DB.legs[k];}
@@ -2528,8 +2529,9 @@ function ginApply(occ){const me=CS.user.id,today=isoOf(new Date()),from=addDays(
     if(s.status==='cancel'&&s.gcancel){s.status='planned';delete s.gcancel;ch=true;}if(s.kind==='activity'){const t=(s.greview?'❓ ':'')+o.title;if(s.title!==t){s.title=t;s.gtitle=o.title;ch=true;}}return ch;};
   for(const o of occ){if(o.date<from)continue;seen.add(o.sid);const snap=[o.date,o.time,o.dur,o.title].join('|');
     let s=bySid.get(o.sid);
-    if(s){if(s.gsnap!==snap){if(applyG(s,o))r.mov++;s.gsnap=snap;r.link++;}continue;}
-    s=byKey.get(o.key);if(s&&!s.gsid){setG(s,o,snap);r.link++;continue;}
+    const drift=x=>x.status==='planned'&&x.date>=today&&!x.gmoved&&!(x.moved&&x.moved.length)&&(x.date!==o.date||x.time!==o.time||+x.dur!==+o.dur);
+    if(s){if(s.gsnap!==snap){if(applyG(s,o))r.mov++;s.gsnap=snap;delete s.gmoved;r.link++;}else if(drift(s)){if(applyG(s,o))r.mov++;r.link++;}continue;}
+    s=byKey.get(o.key);if(s&&!s.gsid){const d0=drift(s);setG(s,o,snap);r.link++;if(d0&&applyG(s,o))r.mov++;continue;}
     s=byKey.get(o.sid)||(o.single&&(byUid.get(o.uid)||[]).find(x=>!x.gsid));
     if(s&&!s.gsid){setG(s,o,snap);r.link++;if(s.date>=today&&applyG(s,o))r.mov++;continue;}
     const m=gMatch(o.title);if(m.type==='skip')continue;
