@@ -404,6 +404,8 @@ td .btn{padding:5px 10px;font-size:12px} td.right{white-space:nowrap}
 .k-link-box{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .grev-bar{display:flex;align-items:center;gap:8px;width:100%;text-align:left;margin:0 0 12px;padding:12px 14px;border-radius:16px;border:1px solid var(--accent);background:var(--brand-soft);color:var(--text);font:inherit;font-size:14px;cursor:pointer}.grev-bar span{margin-left:auto;color:var(--accent);font-weight:600;white-space:nowrap}
 .grev-item{padding:12px;border:1px solid var(--line);border-radius:14px;margin-bottom:10px}.grev-t{font-weight:700;font-size:15px}
+.gw-box{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--brand-soft)}
+.gw-steps{margin:0;padding-left:20px;line-height:1.5;font-size:14px}.gw-steps li{margin-bottom:12px}.gw-steps .dim{opacity:.55}
 </style>
 </head>
 <body>
@@ -931,6 +933,21 @@ td .btn{padding:5px 10px;font-size:12px} td.right{white-space:nowrap}
   <div class="modal" style="max-width:440px">
     <div class="head"><h2>📲 Healing Steps στο κινητό</h2><button class="btn sm ghost" onclick="closeM('mInstall')">✕</button></div>
     <div id="instBody"></div>
+  </div>
+</div>
+
+<!-- ===== MODAL: ΔΙΠΛΗ ΚΑΤΕΥΘΥΝΣΗ GOOGLE ===== -->
+<div class="modal-bg" id="mGW" onclick="if(event.target===this)closeM('mGW')">
+  <div class="modal" style="max-width:520px">
+    <div class="head"><h2>✍️ Εφαρμογή → Google Calendar</h2><button class="btn sm ghost" onclick="closeM('mGW')">✕</button></div>
+    <p class="small muted" style="margin:0 0 10px">Μία φορά, ~5 λεπτά (καλύτερα από υπολογιστή). Ένα μικρό script που τρέχει <b>στον δικό σου λογαριασμό Google</b> και γράφει στο ημερολόγιό σου μόνο όταν του το ζητά η εφαρμογή σου.</p>
+    <ol class="gw-steps">
+      <li><b>Αντιγραφή κώδικα</b><br><button class="btn primary sm" style="margin-top:6px" onclick="gwCopyCode()">📋 Αντιγραφή κώδικα</button><textarea id="gwCode" hidden rows="4" style="margin-top:6px;width:100%;font:11px var(--f-mono)"></textarea></li>
+      <li id="gwStep2">Άνοιξε το <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener"><b>script.google.com</b></a> (νέο έργο) → σβήσε ό,τι γράφει → <b>επικόλληση</b> → 💾 <b>Αποθήκευση</b>.</li>
+      <li>Πάνω δεξιά <b>«Ανάπτυξη» → «Νέα ανάπτυξη»</b> → ⚙️ τύπος <b>«Εφαρμογή ιστού»</b> → Εκτέλεση ως: <b>«Εγώ»</b> → Ποιος έχει πρόσβαση: <b>«Οποιοσδήποτε»</b> → <b>«Ανάπτυξη»</b>.</li>
+      <li>Θα ζητήσει άδεια: <b>«Εξουσιοδότηση πρόσβασης»</b> → ο λογαριασμός σου → <b>«Για προχωρημένους»</b> → <b>«Μετάβαση σε … (μη ασφαλές)»</b> → <b>«Να επιτρέπεται»</b>. <span class="muted">(Το «μη ασφαλές» εμφανίζεται επειδή το script είναι δικό σου και όχι δημοσιευμένο.)</span></li>
+      <li>Αντέγραψε το <b>«URL εφαρμογής ιστού»</b> (τελειώνει σε <code>/exec</code>) και βάλ' το εδώ:<input id="gwUrl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" style="margin-top:6px"><button class="btn primary" id="gwBtn" style="margin-top:8px" onclick="gwConnect()">Σύνδεση</button></li>
+    </ol>
   </div>
 </div>
 
@@ -2517,7 +2534,7 @@ try{GIN.last=JSON.parse(localStorage.getItem('hs_gin')||'null');}catch(e){}
 const GIN_ERR={no_feed:'Δεν έχει συνδεθεί ημερολόγιο.',bad_url:'Δεν είναι σωστό link — χρειάζεται η «Μυστική διεύθυνση σε μορφή iCal» (τελειώνει σε .ics).',not_found:'Το Google δεν βρήκε το ημερολόγιο — μήπως άλλαξε η μυστική διεύθυνση; Αντέγραψέ την ξανά.',not_ics:'Το link δεν επιστρέφει ημερολόγιο.',fetch_failed:'Δεν ήταν δυνατή η σύνδεση με το Google.'};
 const ginErr=e=>GIN_ERR[e]||('Σφάλμα: '+(e||'άγνωστο'));
 async function ginCall(url){const {data,error}=await sb.functions.invoke('hs-ical',{body:url?{url}:{}});if(error)throw error;return data||{};}
-async function ginLoad(){if(!(CLOUD_ON&&CS.practice&&CS.user))return;try{const {data}=await sb.from('hs_gcal_feeds').select('calname,last_ok,last_error,updated_at').eq('user_id',CS.user.id).maybeSingle();GIN.has=!!data;GIN.info=data||null;}catch(e){}
+async function ginLoad(){if(!(CLOUD_ON&&CS.practice&&CS.user))return;try{const {data}=await sb.from('hs_gcal_feeds').select('url,calname,last_ok,last_error,updated_at,write_url,write_ok,write_error').eq('user_id',CS.user.id).maybeSingle();GIN.has=!!(data&&data.url);GIN.info=data||null;GW.on=!!(data&&data.write_url);if(GW.on)setTimeout(gwRun,4000);}catch(e){}
   renderGIn();clearInterval(GIN.timer);if(GIN.has){GIN.timer=setInterval(()=>gcalInSync(false),5*60000);gcalInSync(false);}}
 // εφαρμόζει τα ραντεβού του Google στην εφαρμογή — επιστρέφει μετρητές
 function ginApply(occ){const me=CS.user.id,today=isoOf(new Date()),from=addDays(today,-30),hiD=addDays(today,182);
@@ -2539,10 +2556,11 @@ function ginApply(occ){const me=CS.user.id,today=isoOf(new Date()),from=addDays(
   for(const o of occ){if(o.date<from)continue;seen.add(o.sid);const snap=[o.date,o.time,o.dur,o.title].join('|');
     let s=bySid.get(o.sid);
     const drift=x=>x.status==='planned'&&x.date>=today&&!x.gmoved&&!(x.moved&&x.moved.length)&&(x.date!==o.date||x.time!==o.time||+x.dur!==+o.dur);
-    if(s){if(s.gsnap!==snap){if(applyG(s,o))r.mov++;s.gsnap=snap;delete s.gmoved;r.link++;}else if(drift(s)){if(applyG(s,o))r.mov++;r.link++;}continue;}
-    s=byKey.get(o.key);if(s&&!s.gsid){const d0=drift(s);setG(s,o,snap);r.link++;if(d0&&applyG(s,o))r.mov++;continue;}
+    if(s){if(s.gpush&&Date.now()-s.gpush<15*60000){if(s.gsnap===snap){delete s.gpush;r.link++;}continue;}
+      if(s.gsnap!==snap){if(applyG(s,o))r.mov++;s.gsnap=snap;delete s.gmoved;s.gpushed=gwFp(s);r.link++;}else if(drift(s)){if(applyG(s,o))r.mov++;s.gpushed=gwFp(s);r.link++;}continue;}
+    s=byKey.get(o.key);if(s&&!s.gsid){const d0=drift(s);setG(s,o,snap);r.link++;if(d0&&applyG(s,o)){r.mov++;s.gpushed=gwFp(s);}continue;}
     s=byKey.get(o.sid)||(o.single&&(byUid.get(o.uid)||[]).find(x=>!x.gsid));
-    if(s&&!s.gsid){setG(s,o,snap);r.link++;if(s.date>=today&&applyG(s,o))r.mov++;continue;}
+    if(s&&!s.gsid){setG(s,o,snap);r.link++;if(s.date>=today&&applyG(s,o)){r.mov++;s.gpushed=gwFp(s);}continue;}
     const m=gMatch(o.title);if(m.type==='skip')continue;
     if(m.client){const tw=DB.sessions.find(x=>!x.gsid&&x.clientId===m.client.id&&x.date===o.date&&x.status!=='cancel'&&Math.abs(mins(x.time||'00:00')-mins(o.time))<=60);if(tw){setG(tw,o,snap);r.link++;continue;}}
     else{const tw=DB.sessions.find(x=>!x.gsid&&x.kind==='activity'&&x.date===o.date&&x.time===o.time&&nrm(x.title)===nrm(o.title));if(tw){setG(tw,o,snap);r.link++;continue;}}
@@ -2551,9 +2569,10 @@ function ginApply(occ){const me=CS.user.id,today=isoOf(new Date()),from=addDays(
     const base={id,by:me,date:o.date,time:o.time,dur:o.dur,status:'planned',gsid:o.sid,gsnap:snap,gsrc:me,gcalKey:o.key,gtitle:o.title};
     if(m.type==='client'){const c=m.client;DB.sessions.push({...base,clientId:c.id,type:(o.loc||c.addr)?'home':'office',fee:+c.fee||+DB.settings.fee||0,paid:false,pay:'Μετρητά',mood:'',subj:'',obs:'',int:'',plan:''});}
     else{const rv=m.type==='review';DB.sessions.push({...base,kind:'activity',clientId:'',title:(rv?'❓ ':'')+o.title,addr:o.loc||'',note:'',type:'activity',fee:0,paid:false,...(rv?{greview:{cands:m.cands.map(c=>c.id)}}:{})});if(rv)r.rev++;}
+    {const ns=DB.sessions[DB.sessions.length-1];if(ns&&ns.id===id)ns.gpushed=gwFp(ns);}
     r.add++;}
   // διαγράφηκε στο Google → ακύρωση (μόνο μελλοντικά, μόνο όσα ήρθαν/συνδέθηκαν από το δικό μου ημερολόγιο)
-  if(occ.length)DB.sessions.forEach(s=>{if(s.gsid&&s.gsrc===me&&!seen.has(s.gsid)&&s.date>=today&&s.date<=hiD&&s.status==='planned'){s.status='cancel';s.gcancel=true;r.can++;}});
+  if(occ.length)DB.sessions.forEach(s=>{if(s.gsid&&s.gsrc===me&&!seen.has(s.gsid)&&s.date>=today&&s.date<=hiD&&s.status==='planned'&&!(s.gpush&&Date.now()-s.gpush<15*60000)){s.status='cancel';s.gcancel=true;s.gpushed=gwFp(s);r.can++;}});
   return r;}
 async function gcalInSync(manual){if(!(CLOUD_ON&&CS.practice&&CS.user)||GIN.busy)return;if(!GIN.has&&!manual)return;GIN.busy=true;renderGIn();
   try{const d=await ginCall();if(!d.ok){GIN.err=d.error||'';if(manual)toast('📅 '+ginErr(d.error));return;}
@@ -2563,6 +2582,68 @@ async function gcalInSync(manual){if(!(CLOUD_ON&&CS.practice&&CS.user)||GIN.busy
     if(parts.length||manual)toast('📅 Google: '+(parts.join(' · ')||'όλα ενημερωμένα')+(r.rev?` · ${r.rev} θέλουν επιβεβαίωση`:''));}
   catch(e){GIN.err=e.message||String(e);if(manual)toast('📅 Google: '+GIN.err);}finally{GIN.busy=false;renderGIn();renderGRevBar();}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&GIN.has&&(!GIN.last||Date.now()-GIN.last.at>120000))gcalInSync(false);});
+
+
+/* ================= ΕΦΑΡΜΟΓΗ → GOOGLE CALENDAR (διπλή κατεύθυνση, μέσω του Apps Script του χρήστη) ================= */
+const GW={on:false,busy:false,t:null,err:'',last:null};
+const GW_TPL="// Healing Steps → Google Calendar\n// Επικόλλησε όλο αυτό τον κώδικα στο script.google.com και κάνε «Ανάπτυξη → Νέα ανάπτυξη → Εφαρμογή ιστού».\n// Το κλειδί παρακάτω το ξέρει μόνο η εφαρμογή σου — μην το δημοσιεύσεις.\nconst TOKEN = '__TOKEN__';\n\nfunction doGet() { return out_({ ok: true, app: 'healing-steps' }); }\n\nfunction doPost(e) {\n  let req;\n  try { req = JSON.parse(e.postData.contents); } catch (x) { return out_({ ok: false, error: 'bad_json' }); }\n  if (!req || req.token !== TOKEN) return out_({ ok: false, error: 'bad_token' });\n  const cal = CalendarApp.getDefaultCalendar();\n  if (req.ping) return out_({ ok: true, ping: true, cal: cal.getName() });\n  const res = (req.ops || []).slice(0, 60).map(function (op) {\n    try { return run_(cal, op); } catch (x) { return { id: op.id, ok: false, error: String(x && x.message || x) }; }\n  });\n  return out_({ ok: true, res: res });\n}\n\nfunction out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }\n\n// βρίσκει το ραντεβού: σε επαναλαμβανόμενα, την εμφάνιση που είναι τώρα στην ώρα «cur»\nfunction find_(cal, uid, cur) {\n  const base = String(uid || '').replace(/@google\\.com$/, '');\n  if (cur) {\n    const t = new Date(Number(cur));\n    const evs = cal.getEvents(new Date(t.getTime() - 60000), new Date(t.getTime() + 60000));\n    for (let i = 0; i < evs.length; i++) {\n      const id = evs[i].getId();\n      if ((id === uid || id === base || id === base + '@google.com') && Math.abs(evs[i].getStartTime().getTime() - t.getTime()) < 60000) return evs[i];\n    }\n  }\n  try { const ev = cal.getEventById(uid) || cal.getEventById(base + '@google.com'); if (ev && !ev.isRecurringEvent()) return ev; } catch (x) {}\n  return null;\n}\n\nfunction run_(cal, op) {\n  if (op.act === 'create') {\n    const ev = cal.createEvent(op.title || 'Ραντεβού', new Date(op.start), new Date(op.end), { location: op.loc || '', description: op.desc || '' });\n    return { id: op.id, ok: true, uid: ev.getId() };\n  }\n  const ev = find_(cal, op.uid, op.cur);\n  if (!ev) return { id: op.id, ok: op.act === 'delete', gone: true };\n  if (op.act === 'delete') { ev.deleteEvent(); return { id: op.id, ok: true }; }\n  ev.setTime(new Date(op.start), new Date(op.end));\n  if (op.title) ev.setTitle(op.title);\n  if (op.loc != null && op.loc !== '') ev.setLocation(op.loc);\n  return { id: op.id, ok: true, uid: ev.getId() };\n}\n";
+const gwMe=()=>CS.user?.id||'';
+const gwMs=(date,time)=>{const [y,m,d]=String(date).split('-').map(Number);const [hh,mi]=String(time||'09:00').split(':').map(Number);return wallToMs({y,m,d,hh,mi},'Europe/Athens');};
+const gwOwn=s=>!!(CLOUD_ON&&CS.practice&&CS.user&&sessBy(s)===gwMe());
+const gwLabel=s=>(s.kind==='activity'?String(s.title||'Δραστηριότητα').replace(/^❓\s*/,''):(c=>c?cname(c):'Ραντεβού')(client(s.clientId))).replace(/\s+[-_]+$/,'').trim();
+const gwFp=s=>[s.date,s.time||'',+s.dur||50,s.status==='cancel'?'x':'a',s.kind==='activity'?gwLabel(s):''].join('|');
+const gwSnapT=s=>s.gsnap?String(s.gsnap).split('|').slice(3).join('|'):'';
+const gwCur=s=>{if(!s.gsnap)return null;const p=String(s.gsnap).split('|');return gwMs(p[0],p[1]);};
+const GW_KNOWN='hs_gw_known';
+const gwKnownNow=()=>{const k={};DB.sessions.forEach(s=>{if(s.gsid&&gwOwn(s))k[s.id]={uid:String(s.gsid).split('|')[0],cur:String(s.gsid).includes('|')?gwCur(s):null};});return k;};
+function gwPlan(){const today=isoOf(new Date()),ops=[],fps={};let known={};try{known=JSON.parse(localStorage.getItem(GW_KNOWN)||'{}');}catch(e){}
+  for(const s of DB.sessions){if(!gwOwn(s))continue;const fp=gwFp(s);
+    if(s.gpushed===undefined){if(s.gsid&&!s.gmoved&&!(s.status==='cancel'&&!s.gcancel&&s.date>=today)){s.gpushed=fp;continue;}if(!s.gsid&&(s.status!=='planned'||s.date<today)){s.gpushed=fp;continue;}}
+    if(s.gpushed===fp)continue;if(!s.gsid&&s.date<today){s.gpushed=fp;continue;}
+    const st=gwMs(s.date,s.time),en=st+(+s.dur||50)*60000;
+    if(!s.gsid){if(s.status==='cancel'){s.gpushed=fp;continue;}
+      ops.push({id:s.id,act:'create',title:gwLabel(s),start:st,end:en,loc:s.kind==='activity'?(s.addr||''):(client(s.clientId)?.addr||''),desc:'Healing Steps'});}
+    else{const uid=String(s.gsid).split('|')[0],cur=String(s.gsid).includes('|')?gwCur(s):null;
+      if(s.status==='cancel'){if(s.gcancel){s.gpushed=fp;continue;}ops.push({id:s.id,act:'delete',uid,cur});}
+      else ops.push({id:s.id,act:'update',uid,cur,start:st,end:en,...(s.kind==='activity'?{title:gwLabel(s)}:{})});}
+    fps[s.id]=fp;if(ops.length>=40)break;}
+  for(const id in known){if(!DB.sessions.some(x=>x.id===id))ops.push({id,act:'delete',uid:known[id].uid,cur:known[id].cur,gone:1});}
+  return {ops,fps};}
+async function gwRun(){if(!GW.on||GW.busy||!(CLOUD_ON&&CS.practice&&CS.user)||INTAKE)return;
+  let {ops,fps}=gwPlan();const gone=ops.filter(o=>o.gone);
+  if(gone.length>5){GW.busy=true;const ok=await ask(`Σβήστηκαν ${gone.length} ραντεβού από την εφαρμογή. Να σβηστούν και από το Google Calendar;`,{title:'Google Calendar',ok:'Ναι, και από το Google',danger:true});GW.busy=false;if(!ok)ops=ops.filter(o=>!o.gone);}
+  if(!ops.length){try{localStorage.setItem(GW_KNOWN,JSON.stringify(gwKnownNow()));}catch(e){}return;}
+  GW.busy=true;renderGIn();let changed=false;
+  try{const {data,error}=await sb.functions.invoke('hs-gwrite',{body:{ops}});if(error)throw error;if(!data||!data.ok)throw new Error(data&&data.error||'σφάλμα');
+    const now=Date.now();let nC=0,nU=0,nD=0,bad=0;
+    for(const r of data.res||[]){const op=ops.find(o=>o.id===r.id);if(!op||op.gone){if(op&&r.ok)nD++;continue;}const s=DB.sessions.find(x=>x.id===r.id);if(!s)continue;
+      if(!r.ok){if(op.act==='update'&&r.gone){['gsid','gsnap','gcalKey','gcancel'].forEach(k=>delete s[k]);delete s.gpushed;changed=true;continue;}s.gperr=r.error||'σφάλμα';bad++;changed=true;continue;}
+      delete s.gperr;
+      if(op.act==='create'){s.gsid=r.uid;s.gcalKey=r.uid+'|'+op.start;s.gsrc=gwMe();s.gtitle=op.title;nC++;}
+      else if(op.act==='update')nU++;else{s.gcancel=true;nD++;}
+      if(op.act!=='delete')s.gsnap=[s.date,s.time,+s.dur||50,(s.kind==='activity'?gwLabel(s):(gwSnapT(s)||s.gtitle||op.title||''))].join('|');
+      s.gpushed=fps[s.id]||gwFp(s);s.gpush=now;delete s.gmoved;changed=true;}
+    GW.err=bad?`${bad} δεν ενημερώθηκαν`:'';GW.last={at:now,c:nC,u:nU,d:nD};
+    const parts=[nC&&`${nC} νέα`,nU&&`${nU} αλλαγές`,nD&&`${nD} διαγραφές`].filter(Boolean);if(parts.length)toast('📅 Στο Google: '+parts.join(' · '));}
+  catch(e){GW.err=String(e.message||e);}
+  finally{GW.busy=false;if(changed)save();try{localStorage.setItem(GW_KNOWN,JSON.stringify(gwKnownNow()));}catch(e){}renderGIn();}
+  if(!GW.err&&ops.length>=40)setTimeout(gwRun,1500);}
+{const _saveGW=save;save=function(){const r=_saveGW.apply(this,arguments);if(GW.on){clearTimeout(GW.t);GW.t=setTimeout(gwRun,3500);}return r;};}
+function gwToken(){const a=new Uint8Array(20);crypto.getRandomValues(a);return [...a].map(b=>b.toString(16).padStart(2,'0')).join('');}
+async function gwCopyCode(){const tok=gwToken();
+  const {error}=await sb.from('hs_gcal_feeds').upsert({user_id:CS.user.id,practice_id:CS.practice.id,write_token:tok,updated_at:new Date().toISOString()});if(error)return toast('Σφάλμα: '+error.message);
+  const code=GW_TPL.replace('__TOKEN__',tok);GW.code=code;try{await navigator.clipboard.writeText(code);toast('📋 Ο κώδικας αντιγράφηκε');}catch(e){$('gwCode').hidden=false;$('gwCode').value=code;$('gwCode').select();toast('Αντίγραψέ τον από το πλαίσιο');}
+  $('gwStep2').classList.remove('dim');}
+async function gwConnect(){const url=($('gwUrl').value||'').trim();if(!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url))return toast('Χρειάζεται το «URL εφαρμογής ιστού» — τελειώνει σε /exec');
+  const b=$('gwBtn');b.disabled=true;b.textContent='Έλεγχος…';
+  try{const {data,error}=await sb.functions.invoke('hs-gwrite',{body:{ping:true,test_url:url}});if(error)throw error;
+    if(!data?.ok){const m={bad_token:'Ο κώδικας στο script δεν είναι ο τελευταίος — ξαναπάτα «Αντιγραφή κώδικα» και επικόλλησέ τον ξανά, μετά «Διαχείριση αναπτύξεων → Επεξεργασία → Νέα έκδοση».',not_public:'Το script δεν είναι ανοιχτό — στην ανάπτυξη διάλεξε «Ποιος έχει πρόσβαση: Οποιοσδήποτε».',not_found:'Δεν βρέθηκε το script — έλεγξε το URL.'};toast(m[data?.error]||('Σφάλμα: '+(data?.error||'')));return;}
+    const {error:e2}=await sb.from('hs_gcal_feeds').update({write_url:url,write_ok:new Date().toISOString(),write_error:null}).eq('user_id',CS.user.id);if(e2)throw e2;
+    GW.on=true;closeM('mGW');toast('✅ Διπλή κατεύθυνση ενεργή'+(data.cal?' · '+data.cal:''));renderGIn();gwRun();}
+  catch(e){toast('Σφάλμα: '+(e.message||e));}finally{b.disabled=false;b.textContent='Σύνδεση';}}
+async function gwDisconnect(){if(!await ask('Να σταματήσει η αποστολή αλλαγών από την εφαρμογή στο Google; (Το Google → εφαρμογή συνεχίζει.)',{title:'Διπλή κατεύθυνση',ok:'Απενεργοποίηση'}))return;
+  await sb.from('hs_gcal_feeds').update({write_url:null}).eq('user_id',CS.user.id);GW.on=false;renderGIn();toast('Απενεργοποιήθηκε');}
+function openGW(){$('gwStep2').classList.add('dim');$('gwCode').hidden=true;$('gwUrl').value='';openM('mGW');}
 
 /* ---- ρυθμίσεις: σύνδεση ημερολογίου ---- */
 function renderGIn(){const box=$('gInCard');if(!box)return;box.hidden=!(CLOUD_ON&&CS.practice);if(box.hidden)return;
@@ -2579,7 +2660,9 @@ function renderGIn(){const box=$('gInCard');if(!box)return;box.hidden=!(CLOUD_ON
   box.innerHTML=`<h3>📅 Google Calendar → εφαρμογή</h3>
     <div class="small">✅ Συνδεδεμένο${GIN.info?.calname?': <b>'+esc(GIN.info.calname)+'</b>':''}</div>
     <div class="small muted" style="margin-top:4px">${GIN.busy?'Συγχρονισμός…':L?`Τελευταίος έλεγχος ${ago<1?'μόλις τώρα':'πριν '+ago+'′'}${(L.add||L.mov||L.can)?` · ${L.add} νέα, ${L.mov} αλλαγές, ${L.can} ακυρώσεις`:''}`:'Δεν έχει γίνει ακόμα έλεγχος'}${GIN.err?` · <span style="color:var(--danger)">${esc(ginErr(GIN.err))}</span>`:''}</div>
-    <div class="small muted" style="margin-top:4px">Ελέγχει όταν ανοίγεις την εφαρμογή και κάθε 5 λεπτά όσο είναι ανοιχτή. Τα ραντεβού που φέρνει μπαίνουν στο δικό σου προφίλ.</div>
+    <div class="small muted" style="margin-top:4px">Google → εφαρμογή: όταν ανοίγεις την εφαρμογή και κάθε 5 λεπτά όσο είναι ανοιχτή. Τα ραντεβού μπαίνουν στο δικό σου προφίλ.</div>
+    <div class="gw-box">${GW.on?`<div class="small">✅ <b>Διπλή κατεύθυνση ενεργή</b> — ό,τι αλλάζεις στην εφαρμογή γίνεται και στο Google.</div><div class="small muted" style="margin-top:2px">${GW.busy?'Αποστολή…':GW.last?`Τελευταία αποστολή: ${GW.last.c} νέα, ${GW.last.u} αλλαγές, ${GW.last.d} διαγραφές`:'Δεν χρειάστηκε αποστολή ακόμα'}${GW.err?` · <span style="color:var(--danger)">${esc(GW.err)}</span>`:''}</div><button class="btn sm ghost" style="margin-top:6px" onclick="gwDisconnect()">Απενεργοποίηση</button>`
+      :`<div class="small"><b>✍️ Και προς τις δύο μεριές</b> — ό,τι γράφεις, μετακινείς ή ακυρώνεις εδώ να γίνεται και στο Google.</div><button class="btn sm" style="margin-top:6px" onclick="openGW()">Ενεργοποίηση…</button>`}</div>
     <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn primary sm" ${GIN.busy?'disabled':''} onclick="gcalInSync(true)">🔄 Συγχρονισμός τώρα</button>${gRevGroups().length?`<button class="btn sm" onclick="openGRev()">❓ Προς επιβεβαίωση (${gRevGroups().length})</button>`:''}<button class="btn sm ghost" onclick="ginDisconnect()">Αποσύνδεση</button></div>`;}
 async function ginConnect(){const url=($('gInUrl').value||'').trim();if(!/^https:\/\/calendar\.google\.com\/calendar\/ical\/\S+\.ics$/.test(url))return toast(GIN_ERR.bad_url);
   const b=$('gInBtn');b.disabled=true;b.textContent='Έλεγχος…';
