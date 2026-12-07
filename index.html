@@ -2523,10 +2523,19 @@ async function ginLoad(){if(!(CLOUD_ON&&CS.practice&&CS.user))return;try{const {
 function ginApply(occ){const me=CS.user.id,today=isoOf(new Date()),from=addDays(today,-30),hiD=addDays(today,182);
   const bySid=new Map(),byKey=new Map(),byUid=new Map();
   DB.sessions.forEach(s=>{if(s.gsid)bySid.set(s.gsid,s);else if(s.gcalKey){byKey.set(s.gcalKey,s);const u=s.gcalKey.split('|')[0];if(!byUid.has(u))byUid.set(u,[]);byUid.get(u).push(s);}});
-  const r={add:0,mov:0,can:0,link:0,rev:0},seen=new Set();
+  const r={add:0,mov:0,can:0,link:0,rev:0,rmatch:0},seen=new Set();
   const setG=(s,o,snap)=>{s.gsid=o.sid;s.gsnap=snap;s.gsrc=s.gsrc||me;if(!s.gcalKey)s.gcalKey=o.key;};
+  const toClient=(s,c)=>{const home=!!(s.addr||c.addr);['kind','title','addr','note','greview'].forEach(k=>delete s[k]);Object.assign(s,{clientId:c.id,type:home?'home':'office',fee:+c.fee||+DB.settings.fee||0,paid:false,pay:s.pay||'Μετρητά',mood:s.mood||'',subj:s.subj||'',obs:s.obs||'',int:s.int||'',plan:s.plan||''});};
+  const toAct=(s,o,m)=>{const rv=m.type==='review';Object.assign(s,{kind:'activity',clientId:'',title:(rv?'❓ ':'')+o.title,addr:o.loc||s.addr||'',note:s.note||'',type:'activity',fee:0,paid:false});if(rv)s.greview={cands:m.cands.map(c=>c.id)};else delete s.greview;};
   const applyG=(s,o)=>{if(s.status==='done')return false;let ch=false;if(s.date!==o.date||s.time!==o.time||+s.dur!==+o.dur){s.date=o.date;s.time=o.time;s.dur=o.dur;ch=true;}
-    if(s.status==='cancel'&&s.gcancel){s.status='planned';delete s.gcancel;ch=true;}if(s.kind==='activity'){const t=(s.greview?'❓ ':'')+o.title;if(s.title!==t){s.title=t;s.gtitle=o.title;ch=true;}}return ch;};
+    if(s.status==='cancel'&&s.gcancel){s.status='planned';delete s.gcancel;ch=true;}
+    // άλλαξε ο τίτλος στο Google → ξανα-αναγνώριση πελάτη
+    const prevT=s.gsnap?String(s.gsnap).split('|').slice(3).join('|'):(s.gtitle||'');
+    if(prevT&&prevT!==o.title){const m=gMatch(o.title);s.gtitle=o.title;
+      if(s.kind==='activity'){if(m.type==='client'){toClient(s,m.client);r.rmatch++;}else{const t=(m.type==='review'?'❓ ':'')+o.title;s.title=t;if(m.type==='review')s.greview={cands:m.cands.map(c=>c.id)};else delete s.greview;}ch=true;}
+      else if(m.type==='client'){if(m.client.id!==s.clientId){toClient(s,m.client);r.rmatch++;ch=true;}}
+      else if(m.type!=='skip'){toAct(s,o,m);r.rmatch++;ch=true;}}
+    else if(s.kind==='activity'){const t=(s.greview?'❓ ':'')+o.title;if(s.title!==t){s.title=t;s.gtitle=o.title;ch=true;}}return ch;};
   for(const o of occ){if(o.date<from)continue;seen.add(o.sid);const snap=[o.date,o.time,o.dur,o.title].join('|');
     let s=bySid.get(o.sid);
     const drift=x=>x.status==='planned'&&x.date>=today&&!x.gmoved&&!(x.moved&&x.moved.length)&&(x.date!==o.date||x.time!==o.time||+x.dur!==+o.dur);
