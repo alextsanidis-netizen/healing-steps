@@ -1,4 +1,4 @@
-HEALING STEPS · ΜΕΤΡΗΣΕΙΣ — εγκατάσταση ως εφαρμογή
+BODY SCAN (Healing Steps) · ΜΕΤΡΗΣΕΙΣ — εγκατάσταση ως εφαρμογή
 ====================================================
 1. Ανέβασε ολόκληρο τον φάκελο «metriseis» στο repo σου στο GitHub
    (alextsanidis-netizen/healing-steps): Add file → Upload files → σύρε τον φάκελο → Commit.

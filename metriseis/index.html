@@ -9,9 +9,9 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="HS Μετρήσεις">
+<meta name="apple-mobile-web-app-title" content="Body Scan">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Healing Steps · Σύσταση Σώματος</title>
+<title>Body Scan · Σύσταση Σώματος</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap">
 <style>
@@ -114,7 +114,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 </head>
 <body>
 <header class="top">
-  <div class="brand"><img id="hdrLogo" alt="Healing Steps"><div class="t"><b>Σύσταση Σώματος</b><span id="hdrSub">Body Composition Analysis</span></div></div>
+  <div class="brand"><img id="hdrLogo" alt="Healing Steps"><div class="t"><b>Body Scan</b><span id="hdrSub">Σύσταση σώματος</span></div></div>
   <div class="row"><button class="btn sm primary" id="btnInstall" onclick="installApp()">⬇ Εγκατάσταση</button><button class="btn sm" onclick="openBackup()">Αντίγραφο</button><button class="btn sm" onclick="openSettings()">Ρυθμίσεις</button></div>
 </header>
 
@@ -168,7 +168,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   <div id="instIn" class="small" style="background:rgba(255,197,49,.12);border:1px solid rgba(255,197,49,.5);border-radius:12px;padding:10px 12px;margin:8px 0 4px;line-height:1.5">
     Η σελίδα άνοιξε μέσα σε άλλη εφαρμογή, όπου η εγκατάσταση δεν γίνεται. Άνοιξέ την στο <b>Chrome</b>: μενού ⋮ → «Άνοιγμα σε Chrome», ή αντέγραψε τη διεύθυνση και επικόλλησέ τη στο Chrome.</div>
   <label>Διεύθυνση</label><div class="row"><code id="instUrl" style="flex:1;min-width:0;overflow-wrap:anywhere;user-select:all;background:rgba(3,12,32,.75);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:13px"></code><button class="btn sm" onclick="copyUrl()">Αντιγραφή</button></div>
-  <ol id="instAnd" style="line-height:1.7;padding-left:20px;margin:16px 0 0"><li>Άνοιξε τη διεύθυνση στο <b>Chrome</b>.</li><li>Πάτα το μενού <b>⋮</b> πάνω δεξιά.</li><li>Επίλεξε <b>«Εγκατάσταση εφαρμογής»</b> ή <b>«Προσθήκη στην αρχική οθόνη» → «Εγκατάσταση»</b>.</li><li>Εμφανίζεται το εικονίδιο <b>HS Μετρήσεις</b> στην αρχική οθόνη.</li></ol>
+  <ol id="instAnd" style="line-height:1.7;padding-left:20px;margin:16px 0 0"><li>Άνοιξε τη διεύθυνση στο <b>Chrome</b>.</li><li>Πάτα το μενού <b>⋮</b> πάνω δεξιά.</li><li>Επίλεξε <b>«Εγκατάσταση εφαρμογής»</b> ή <b>«Προσθήκη στην αρχική οθόνη» → «Εγκατάσταση»</b>.</li><li>Εμφανίζεται το εικονίδιο <b>Body Scan</b> στην αρχική οθόνη.</li></ol>
   <ol id="instIos" style="line-height:1.7;padding-left:20px;margin:16px 0 0"><li>Άνοιξε τη διεύθυνση στο <b>Safari</b>.</li><li>Πάτα <b>Κοινοποίηση</b> (τετράγωνο με βέλος).</li><li><b>«Προσθήκη στην οθόνη Αφετηρίας»</b>.</li></ol>
 </div></div>
 <div class="toast" id="toast"></div>

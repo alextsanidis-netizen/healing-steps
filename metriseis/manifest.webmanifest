@@ -1,9 +1,9 @@
 {
-  "name": "Healing Steps · Σύσταση Σώματος",
-  "short_name": "HS Μετρήσεις",
-  "description": "Μετρήσεις σύστασης σώματος και αναφορές PDF — Healing Steps",
+  "name": "Body Scan · Σύσταση Σώματος",
+  "short_name": "Body Scan",
+  "description": "Μετρήσεις σύστασης σώματος και αναφορές PDF",
   "lang": "el",
-  "id": "./",
+  "id": "/healing-steps/metriseis/body-scan",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -11,8 +11,23 @@
   "background_color": "#040a1d",
   "theme_color": "#040a1d",
   "icons": [
-    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
