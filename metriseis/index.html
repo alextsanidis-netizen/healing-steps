@@ -66,7 +66,7 @@ textarea{min-height:80px;resize:vertical}
 .bia-up{color:#ff4a3d!important}.bia-dn{color:#4cf08a!important}
 /* κεφαλίδα */
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
-.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:10px;margin-bottom:16px;flex-wrap:wrap;
+.top{margin-left:calc(-1*max(16px,env(safe-area-inset-left,0px)));margin-right:calc(-1*max(16px,env(safe-area-inset-right,0px)));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:10px;margin-bottom:16px;flex-wrap:wrap;
   background:linear-gradient(180deg,rgba(4,10,29,.96),rgba(4,10,29,.85));backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid rgba(63,200,255,.35);box-shadow:0 6px 20px rgba(0,0,0,.35)}
 .brand{display:flex;align-items:center;gap:14px;min-width:0}
 .brand img{height:58px;width:auto;max-width:56vw;object-fit:contain;}
@@ -115,7 +115,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 <body>
 <header class="top">
   <div class="brand"><img id="hdrLogo" alt="Healing Steps"><div class="t"><b>Σύσταση Σώματος</b><span id="hdrSub">Body Composition Analysis</span></div></div>
-  <div class="row"><button class="btn sm primary" id="btnInstall" hidden onclick="installApp()">⬇ Εγκατάσταση</button><button class="btn sm" onclick="openBackup()">Αντίγραφο</button><button class="btn sm" onclick="openSettings()">Ρυθμίσεις</button></div>
+  <div class="row"><button class="btn sm primary" id="btnInstall" onclick="installApp()">⬇ Εγκατάσταση</button><button class="btn sm" onclick="openBackup()">Αντίγραφο</button><button class="btn sm" onclick="openSettings()">Ρυθμίσεις</button></div>
 </header>
 
 <div class="wrap" id="wrap">
@@ -163,6 +163,14 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
   <div class="small muted" id="bakInfo" style="margin-top:10px"></div>
 </div></div>
 
+<div class="modal-bg" id="mInst" onclick="if(event.target===this)closeM('mInst')"><div class="modal">
+  <div class="head"><h2>Εγκατάσταση εφαρμογής</h2><button class="btn sm ghost" onclick="closeM('mInst')">✕</button></div>
+  <div id="instIn" class="small" style="background:rgba(255,197,49,.12);border:1px solid rgba(255,197,49,.5);border-radius:12px;padding:10px 12px;margin:8px 0 4px;line-height:1.5">
+    Η σελίδα άνοιξε μέσα σε άλλη εφαρμογή, όπου η εγκατάσταση δεν γίνεται. Άνοιξέ την στο <b>Chrome</b>: μενού ⋮ → «Άνοιγμα σε Chrome», ή αντέγραψε τη διεύθυνση και επικόλλησέ τη στο Chrome.</div>
+  <label>Διεύθυνση</label><div class="row"><code id="instUrl" style="flex:1;min-width:0;overflow-wrap:anywhere;user-select:all;background:rgba(3,12,32,.75);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:13px"></code><button class="btn sm" onclick="copyUrl()">Αντιγραφή</button></div>
+  <ol id="instAnd" style="line-height:1.7;padding-left:20px;margin:16px 0 0"><li>Άνοιξε τη διεύθυνση στο <b>Chrome</b>.</li><li>Πάτα το μενού <b>⋮</b> πάνω δεξιά.</li><li>Επίλεξε <b>«Εγκατάσταση εφαρμογής»</b> ή <b>«Προσθήκη στην αρχική οθόνη» → «Εγκατάσταση»</b>.</li><li>Εμφανίζεται το εικονίδιο <b>HS Μετρήσεις</b> στην αρχική οθόνη.</li></ol>
+  <ol id="instIos" style="line-height:1.7;padding-left:20px;margin:16px 0 0"><li>Άνοιξε τη διεύθυνση στο <b>Safari</b>.</li><li>Πάτα <b>Κοινοποίηση</b> (τετράγωνο με βέλος).</li><li><b>«Προσθήκη στην οθόνη Αφετηρίας»</b>.</li></ol>
+</div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -797,7 +805,11 @@ let _bip=null;
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();_bip=e;$('btnInstall').hidden=false;});
 window.addEventListener('appinstalled',()=>{$('btnInstall').hidden=true;_bip=null;toast('Εγκαταστάθηκε ✓');});
-async function installApp(){if(!_bip)return toast('Μενού browser ⋮ → «Εγκατάσταση εφαρμογής»');_bip.prompt();await _bip.userChoice.catch(()=>{});_bip=null;$('btnInstall').hidden=true;}
+async function installApp(){if(_bip){try{await _bip.prompt();const r=await _bip.userChoice;_bip=null;if(r&&r.outcome==='accepted'){$('btnInstall').hidden=true;return;}}catch(e){_bip=null;}}openM('mInst');}
+if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('btnInstall').hidden=true;
+(function(){const ua=navigator.userAgent,inapp=/; wv\)|FBAN|FBAV|Instagram|Telegram|Line\/|Claude/i.test(ua),ios=/iPhone|iPad/i.test(ua);
+  $('instIn').hidden=!inapp;$('instAnd').hidden=ios;$('instIos').hidden=!ios;$('instUrl').textContent=location.href.split('#')[0];})();
+function copyUrl(){const u=$('instUrl').textContent;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('Αντιγράφηκε'),()=>{const r=document.createRange();r.selectNodeContents($('instUrl'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Κράτα πατημένο → Αντιγραφή');});}
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
 renderHeader();renderList();renderMain();
 </script>
