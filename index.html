@@ -547,6 +547,7 @@ td .btn{padding:5px 10px;font-size:12px} td.right{white-space:nowrap}
   <div class="card" id="teamCard" hidden></div>
   <div class="card" id="gcalCard" hidden></div>
   <div class="card" id="gInCard" hidden></div>
+  <div class="card" id="pushCard" hidden></div>
   <div class="card" id="importCard">
     <h3 style="margin:0">📥 Μεταφορά & εισαγωγή</h3>
     <p class="small muted" style="margin:6px 0 10px">Ό,τι εισάγεις <b>προστίθεται</b> στους πελάτες και τις συνεδρίες που υπάρχουν — δεν σβήνεται τίποτα.</p>
@@ -1071,7 +1072,7 @@ function openM(id){$(id).classList.add('open');} function closeM(id){$(id).class
 
 /* ================= RENDER ================= */
 function render(){$('hdrSub').textContent=DB.settings.name||'';try{renderGRevBar();}catch(e){}
-  if(view==='today')renderToday();if(view==='cal')renderCal();if(view==='clients')renderClients();if(view==='fin')renderFin();if(view==='set'){renderSet();try{renderGIn();renderInstall();}catch(e){}}}
+  if(view==='today')renderToday();if(view==='cal')renderCal();if(view==='clients')renderClients();if(view==='fin')renderFin();if(view==='set'){renderSet();try{renderGIn();renderInstall();renderPush();}catch(e){}}}
 
 /* ---- ΣΗΜΕΡΑ ---- */
 let todayOffset=0;
@@ -2324,7 +2325,7 @@ async function cloudPull(full){if(!CS.practice||!navigator.onLine)return 0;
   if(changed)render();
   return changed;}
 function schedulePull(ms){clearTimeout(CS.pullT);CS.pullT=setTimeout(async()=>{try{await cloudPull(false);await cloudPush();}catch(e){setSync('error',e.message);}},ms||700);}
-async function startSync(full){setSync('syncing');loadMembers();setTimeout(ginLoad,1500);try{await cloudPull(full);CS.fresh=false;await cloudPush();}catch(e){console.warn(e);setSync(navigator.onLine?'error':'offline',e.message);}
+async function startSync(full){setSync('syncing');loadMembers();setTimeout(ginLoad,1500);try{await cloudPull(full);CS.fresh=false;pushDeepLink();await cloudPush();}catch(e){console.warn(e);setSync(navigator.onLine?'error':'offline',e.message);}
   if(CS.chan)sb.removeChannel(CS.chan);
   CS.chan=sb.channel('hs-'+CS.practice.id).on('postgres_changes',{event:'*',schema:'public',table:'hs_records',filter:'practice_id=eq.'+CS.practice.id},()=>schedulePull(600)).subscribe();
   clearInterval(CS.timer);CS.timer=setInterval(()=>{schedulePull(10);if(!(CS.members||[]).length)loadMembers();},60000);renderCloud();}
@@ -2490,7 +2491,7 @@ function openIntake(x){const c=client(x.cid),url=intakeUrl(x.token);INTAKE_CUR=x
     <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">${c?.phone?`<a class="btn primary" href="${esc(msgLink(c.phone,intakeMsg(x)))}" target="_blank" rel="noopener">📱 Αποστολή στο ${esc(c.phone)}</a>`:''}
       ${navigator.share?`<button class="btn ${c?.phone?'':'primary'}" onclick="navigator.share({text:intakeMsg(INTAKE_CUR)}).catch(()=>{})">Κοινοποίηση…</button>`:''}
       <button class="btn" onclick="copyText(intakeMsg(INTAKE_CUR),'Το μήνυμα με το link αντιγράφηκε')">Αντιγραφή</button></div>
-    <div class="small muted" style="margin-top:8px">Μόλις το συμπληρώσει, τα στοιχεία μπαίνουν αυτόματα στην καρτέλα του${c?'':' (ως νέος πελάτης)'}.</div>`;
+    <div class="small muted" style="margin-top:8px">Μόλις το συμπληρώσει, τα στοιχεία μπαίνουν αυτόματα στην καρτέλα του${c?'':' (ως νέος πελάτης)'}.</div><div id="inPush"></div>`;pushHint();
   openM('mIntake');loadIntakes();}
 let INTAKE_CUR=null;
 function copyText(t,msg){try{navigator.clipboard.writeText(t).then(()=>toast(msg||'Αντιγράφηκε'),()=>toast('Δεν έγινε αντιγραφή'));}catch(e){toast('Δεν έγινε αντιγραφή');}}
@@ -2706,6 +2707,53 @@ async function gResolve(i,val){const x=gRevGroups()[i];if(!x)return;const map=Ob
 
 /* ---- ΕΓΚΑΤΑΣΤΑΣΗ ΩΣ ΕΦΑΡΜΟΓΗ (PWA) ---- */
 let PWA_EVT=null;const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+/* ---- ΕΙΔΟΠΟΙΗΣΕΙΣ (Web Push): ειδοποίηση στο κινητό όταν ένας πελάτης συμπληρώσει τη φόρμα (link μίας χρήσης) ---- */
+const PUSH_PUB='BAzZLENdROmbWmbW75I2sk4AtCL-B4fTbYj3Lbl0UZKzkLRaQ06d5U2mFJMmqE49ai7zpVJsKh_ap1SsXFacIGw';
+const PUSH={on:false,busy:false,err:'',checked:false};
+const pushOK=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&location.protocol==='https:';
+function pushKey(){const s=PUSH_PUB.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-PUSH_PUB.length%4)%4);return Uint8Array.from(atob(s),c=>c.charCodeAt(0));}
+async function pushState(){if(!pushOK()||!(CLOUD_ON&&CS.user)){PUSH.on=false;return;}
+  try{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();
+    if(!sub||Notification.permission!=='granted'){PUSH.on=false;return;}
+    const {data}=await sb.from('hs_push_subs').select('endpoint').eq('endpoint',sub.endpoint).maybeSingle();
+    PUSH.on=!!data;if(!data&&CS.practice)await pushSave(sub);}catch(e){PUSH.on=false;}finally{PUSH.checked=true;}}
+async function pushSave(sub){const j=sub.toJSON();
+  const {error}=await sb.from('hs_push_subs').upsert({endpoint:j.endpoint,user_id:CS.user.id,practice_id:CS.practice.id,p256dh:j.keys.p256dh,auth:j.keys.auth,ua:navigator.userAgent.slice(0,160)},{onConflict:'endpoint'});
+  if(error)throw error;PUSH.on=true;}
+async function pushEnable(){if(!pushOK())return toast(isStandalone()?'Η συσκευή δεν υποστηρίζει ειδοποιήσεις':'Εγκατάστησε πρώτα την εφαρμογή (Ρυθμίσεις → Εγκατάσταση) και άνοιξέ τη από το εικονίδιο');
+  if(!(CLOUD_ON&&CS.practice))return toast('Χρειάζεται σύνδεση στο cloud');
+  PUSH.busy=true;renderPush();pushHint();
+  try{const perm=await Notification.requestPermission();
+    if(perm!=='granted'){toast(perm==='denied'?'Οι ειδοποιήσεις είναι μπλοκαρισμένες — άνοιξέ τες από τις ρυθμίσεις της εφαρμογής στο κινητό':'Δεν δόθηκε άδεια');return;}
+    const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+    if(sub){const k=sub.options&&sub.options.applicationServerKey;if(k&&btoa(String.fromCharCode(...new Uint8Array(k)))!==btoa(String.fromCharCode(...pushKey()))){await sub.unsubscribe();sub=null;}}
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKey()});
+    await pushSave(sub);PUSH.err='';toast('🔔 Ειδοποιήσεις ενεργές σε αυτή τη συσκευή');pushTest(true);}
+  catch(e){PUSH.err=e.message||String(e);toast('Σφάλμα: '+PUSH.err);}finally{PUSH.busy=false;renderPush();pushHint();}}
+async function pushDisable(){try{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();
+  if(sub){await sb.from('hs_push_subs').delete().eq('endpoint',sub.endpoint);await sub.unsubscribe();}}catch(e){}
+  PUSH.on=false;renderPush();pushHint();toast('Οι ειδοποιήσεις απενεργοποιήθηκαν σε αυτή τη συσκευή');}
+async function pushTest(quiet){try{const {data:{session}}=await sb.auth.getSession();
+  const r=await fetch(SB_URL+'/functions/v1/hs-push',{method:'POST',headers:{'Content-Type':'application/json',apikey:SB_KEY,Authorization:'Bearer '+(session?.access_token||'')},body:JSON.stringify({test:true})});
+  const j=await r.json();if(!j.ok)throw new Error(j.why||r.status);
+  if(!quiet||!j.sent)toast(j.sent?`📨 Στάλθηκε δοκιμαστική ειδοποίηση (${j.sent} ${j.sent===1?'συσκευή':'συσκευές'})`:'Δεν βρέθηκε ενεργή συσκευή — πάτα «Ενεργοποίηση»');}
+  catch(e){toast('Δοκιμή: '+(e.message||e));}}
+function renderPush(){const box=$('pushCard');if(!box)return;box.hidden=!(CLOUD_ON&&CS.practice);if(box.hidden)return;
+  if(!PUSH.checked){pushState().then(renderPush);}
+  const sup=pushOK(),blocked=sup&&Notification.permission==='denied';
+  box.innerHTML=`<div class="row" style="justify-content:space-between"><h3 style="margin:0">🔔 Ειδοποιήσεις</h3><span class="pill ${PUSH.on?'ok':'gray'}">${PUSH.on?'ενεργές':'ανενεργές'}</span></div>
+    <p class="small muted" style="margin:8px 0">Ειδοποίηση στο κινητό, σαν μήνυμα, μόλις ένας πελάτης συμπληρώσει τη φόρμα από το link που του στείλατε — ακόμα κι όταν η εφαρμογή είναι κλειστή. Πατώντας την ανοίγει η καρτέλα του.</p>
+    ${!sup?`<p class="small" style="margin:0 0 8px">⚠️ ${isStandalone()?'Αυτή η συσκευή/browser δεν υποστηρίζει ειδοποιήσεις.':'Για ειδοποιήσεις, άνοιξε την εγκατεστημένη εφαρμογή (εικονίδιο Healing Steps).'}</p>`:''}
+    ${blocked?`<p class="small" style="margin:0 0 8px">⚠️ Οι ειδοποιήσεις είναι μπλοκαρισμένες. Άνοιξε <b>Ρυθμίσεις κινητού → Εφαρμογές → Healing Steps → Ειδοποιήσεις</b> και ενεργοποίησέ τες.</p>`:''}
+    <div class="row" style="gap:8px;flex-wrap:wrap">${PUSH.on?`<button class="btn" onclick="pushTest()">📨 Δοκιμή</button><button class="btn ghost" onclick="pushDisable()">Απενεργοποίηση</button>`:`<button class="btn primary" ${PUSH.busy||!sup?'disabled':''} onclick="pushEnable()">${PUSH.busy?'…':'Ενεργοποίηση σε αυτή τη συσκευή'}</button>`}</div>`;}
+function pushHint(){const el=$('inPush');if(!el)return;
+  if(!PUSH.checked){pushState().then(pushHint);return;}
+  el.innerHTML=PUSH.on?`<div class="small muted" style="margin-top:6px">🔔 Θα πάρεις ειδοποίηση μόλις το συμπληρώσει.</div>`
+    :`<div class="row" style="margin-top:10px;gap:8px;align-items:center"><span class="small muted" style="flex:1">Θέλεις ειδοποίηση στο κινητό μόλις το συμπληρώσει;</span><button class="btn sm primary" ${PUSH.busy?'disabled':''} onclick="pushEnable()">🔔 Ενεργοποίηση</button></div>`;}
+let PUSH_CID=(location.search.match(/[?&]client=([^&]+)/)||[])[1]||'';
+function pushOpenClient(id){PUSH_CID='';if(!id)return;if(client(id)){try{history.replaceState(null,'',location.pathname);}catch(e){}viewClient(id);}else toast('📋 Ο πελάτης συμπλήρωσε τη φόρμα — δες στους Πελάτες');}
+function pushDeepLink(){if(PUSH_CID)setTimeout(()=>pushOpenClient(decodeURIComponent(PUSH_CID)),300);}
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='hs-open-client'){if(CS.fresh){PUSH_CID=e.data.client;}else pushOpenClient(e.data.client);}});
 if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>console.warn('sw',e)));
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();PWA_EVT=e;renderInstall();if(/[?&]install=1/.test(location.search))setTimeout(openInstall,400);});
 addEventListener('appinstalled',()=>{PWA_EVT=null;toast('✓ Η εφαρμογή εγκαταστάθηκε — θα τη βρεις στις εφαρμογές σου');renderInstall();closeM('mInstall');});
