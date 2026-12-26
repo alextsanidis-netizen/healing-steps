@@ -831,15 +831,21 @@ td .btn{padding:5px 10px;font-size:12px} td.right{white-space:nowrap}
 <div class="modal-bg" id="mKiosk" onclick="if(event.target===this)closeM('mKiosk')">
   <div class="modal" style="max-width:460px">
     <div class="head"><h2>📲 Λειτουργία πελάτη</h2><button class="btn sm ghost" onclick="closeM('mKiosk')">✕</button></div>
+    <button id="kStat" class="btn" style="width:100%;justify-content:space-between;text-align:left;margin:0 0 12px;display:flex;gap:8px" onclick="openLinks()"><span>📋 <b>Κατάσταση links</b><span id="kStatTxt" class="small muted" style="display:block;font-weight:400;margin-top:2px">Ποιος συμπλήρωσε, ποιος όχι, ποια έληξαν</span></span><span>›</span></button>
     <p class="small muted" style="margin:0 0 10px">Η συσκευή κλειδώνει και ο πελάτης βλέπει <b>μόνο</b> τη φόρμα του: στοιχεία και ιατρικό ιστορικό. Πρόγραμμα, οικονομικά, άλλοι πελάτες και ρυθμίσεις κρύβονται. Για έξοδο χρειάζεται κωδικός.</p>
     <label for="kWho">Ποιος θα συμπληρώσει;</label><select id="kWho"></select>
     <div class="check" style="margin-top:10px"><input type="checkbox" id="kInfo" checked><label for="kInfo" style="margin:0">Στοιχεία επικοινωνίας & διεύθυνση</label></div>
     <div class="check"><input type="checkbox" id="kQ" checked><label for="kQ" style="margin:0">Φυσιοθεραπευτικό ιστορικό</label></div>
     <div id="kPinBox"><label for="kPin">Κωδικός εξόδου (4 ψηφία — τον ξέρεις μόνο εσύ)</label><input id="kPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••"></div>
     <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" onclick="closeM('mKiosk')">Άκυρο</button><button class="btn primary" onclick="startKiosk()">Κλείδωμα & παράδοση</button></div>
-    <div id="kLinkBox" class="k-link-box"><div class="small muted">ή, πριν πας για θεραπεία:</div><button class="btn" style="width:100%;margin-top:6px" onclick="makeIntake()">🔗 Στείλε link να τα συμπληρώσει από το κινητό του</button><div class="small muted" style="margin-top:6px">Μία χρήση · ισχύει 7 μέρες · βλέπει μόνο τη δική του φόρμα. Ο κωδικός εξόδου δεν χρειάζεται.</div>
-      <div class="row" style="justify-content:space-between;margin-top:14px"><b class="small">📋 Links που έχεις στείλει</b><button class="btn sm ghost" onclick="loadIntakes()" title="Ανανέωση">↻</button></div>
-      <div id="kList" class="small muted" style="margin-top:4px">Φόρτωση…</div></div>
+    <div id="kLinkBox" class="k-link-box"><div class="small muted">ή, πριν πας για θεραπεία:</div><button class="btn" style="width:100%;margin-top:6px" onclick="makeIntake()">🔗 Στείλε link να τα συμπληρώσει από το κινητό του</button><div class="small muted" style="margin-top:6px">Μία χρήση · ισχύει 7 μέρες · βλέπει μόνο τη δική του φόρμα. Ο κωδικός εξόδου δεν χρειάζεται.</div></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="mLinks" onclick="if(event.target===this)closeM('mLinks')">
+  <div class="modal" style="max-width:520px">
+    <div class="head"><h2>📋 Κατάσταση links</h2><div class="row" style="gap:4px"><button class="btn sm ghost" onclick="loadIntakes()" title="Ανανέωση">↻</button><button class="btn sm ghost" onclick="closeM('mLinks')">✕</button></div></div>
+    <div id="lnList" class="small muted">Φόρτωση…</div>
   </div>
 </div>
 
@@ -2158,7 +2164,7 @@ function turnDown(e){const card=e.currentTarget.querySelector('.turn-card');cons
 
 /* ---- Γρήγορη αναζήτηση / εντολές (⌘K) ---- */
 let cmdSel=0,cmdItems=[];
-const CMD_ACTIONS=[['＋','Νέα συνεδρία','Ραντεβού ή δραστηριότητα',()=>openSession()],['＋','Νέος πελάτης','Καρτέλα πελάτη',()=>openClient()],['€','Νέο έξοδο','Καύσιμα, αναλώσιμα…',()=>openExp()],['€','Νέο έσοδο','Συνεργασίες, σεμινάρια, πωλήσεις…',()=>openInc()],
+const CMD_ACTIONS=[['＋','Νέα συνεδρία','Ραντεβού ή δραστηριότητα',()=>openSession()],['＋','Νέος πελάτης','Καρτέλα πελάτη',()=>openClient()],['€','Νέο έξοδο','Καύσιμα, αναλώσιμα…',()=>openExp()],['📋','Κατάσταση links φόρμας','Ποιος συμπλήρωσε, ποιος όχι, ποια έληξαν',()=>openLinks()],['€','Νέο έσοδο','Συνεργασίες, σεμινάρια, πωλήσεις…',()=>openInc()],
   ['01','Σήμερα','Πρόγραμμα ημέρας',()=>go('today')],['02','Ημερολόγιο','Μήνας',()=>go('cal')],['03','Πελάτες','Λίστα',()=>go('clients')],['04','Οικονομικά','Έσοδα & έξοδα',()=>go('fin')],['05','Ρυθμίσεις','Στοιχεία, PIN, αντίγραφα',()=>go('set')],
   ['◐','Αλλαγή θέματος','Φωτεινό / σκούρο / σύστημα',()=>toggleTheme()],['⬇','Αντίγραφο ασφαλείας','Export όλων των δεδομένων',()=>exportJSON()]];
 function openCmd(){$('cmdQ').value='';cmdSel=0;renderCmd();openM('mCmd');setTimeout(()=>$('cmdQ').focus(),60);}
@@ -2478,7 +2484,7 @@ const kSet=v=>{if(INTAKE){INTAKE.S=v;return;}try{v?localStorage.setItem(KIOSK_KE
 const inKiosk=()=>document.body.classList.contains('kiosk');
 function openKioskStart(cid){const cl=DB.clients.filter(c=>c.status!=='closed'||c.id===cid).sort((a,b)=>cname(a).localeCompare(cname(b),'el'));
   $('kWho').innerHTML=`<option value="">＋ Νέος πελάτης</option>`+cl.map(c=>`<option value="${c.id}">${esc(cname(c))}</option>`).join('');$('kWho').value=cid||'';
-  $('kPinBox').hidden=!!DB.settings.kioskPin;$('kPin').value='';$('kLinkBox').hidden=!(CLOUD_ON&&CS.practice);openM('mKiosk');if(!$('kLinkBox').hidden){$('kList').textContent='Φόρτωση…';INTAKE_ALL=false;loadIntakes();}}
+  $('kPinBox').hidden=!!DB.settings.kioskPin;$('kPin').value='';$('kLinkBox').hidden=!CLOUD_ON;$('kStat').hidden=!CLOUD_ON;openM('mKiosk');if(CLOUD_ON){$('kStatTxt').textContent='Φόρτωση…';INTAKE_ALL=false;loadIntakes();}}
 function startKiosk(){if(!DB.settings.kioskPin){const p=$('kPin').value.trim();if(!/^\d{4,6}$/.test(p))return toast('Βάλε κωδικό εξόδου 4–6 ψηφίων');DB.settings.kioskPin=p;save();}
   const info=$('kInfo').checked,q=$('kQ').checked;if(!info&&!q)return toast('Διάλεξε τουλάχιστον ένα');
   let cid=$('kWho').value,isNew=false;if(!cid){cid='k'+uid();isNew=true;}
@@ -2538,15 +2544,20 @@ function openIntake(x){const c=client(x.cid),url=intakeUrl(x.token);INTAKE_CUR=x
 let INTAKE_CUR=null;
 function copyText(t,msg){try{navigator.clipboard.writeText(t).then(()=>toast(msg||'Αντιγράφηκε'),()=>toast('Δεν έγινε αντιγραφή'));}catch(e){toast('Δεν έγινε αντιγραφή');}}
 let INTAKE_ALL=false;
-async function loadIntakes(){const boxes=['inList','kList'].map(id=>$(id)).filter(b=>b&&b.closest('.modal-bg')?.classList.contains('open'));
-  if(!boxes.length||!(CLOUD_ON&&CS.practice))return;
+async function loadIntakes(_w){const boxes=['inList','lnList'].map(id=>$(id)).filter(b=>b&&b.closest('.modal-bg')?.classList.contains('open'));
+  const kOpen=$('mKiosk')?.classList.contains('open');if(!boxes.length&&!kOpen||!CLOUD_ON)return;
+  if(!CS.practice){boxes.forEach(b=>b.textContent='Σύνδεση με τη βάση…');if((_w|0)<20)setTimeout(()=>loadIntakes((_w|0)+1),1000);else boxes.forEach(b=>b.textContent='Δεν υπάρχει σύνδεση — δοκίμασε ↻');return;}
+  if(kOpen)$('kLinkBox').hidden=false;
   const q=()=>sb.from('hs_intakes').select('token,client_id,label,sections,created_at,expires_at,used_at,revoked').eq('practice_id',CS.practice.id).order('created_at',{ascending:false}).limit(INTAKE_ALL?200:15);
   // Μετά από ώρα στο παρασκήνιο η σύνδεση μπορεί να έχει «λήξει» — πρώτα την ανανεώνουμε, και σε αποτυχία ξαναδοκιμάζουμε
   let data=null,error=null;
   for(let t=0;t<3;t++){try{const {data:{session}}=await sb.auth.getSession();if(!session||session.expires_at*1000<Date.now()+60000)await sb.auth.refreshSession();}catch(e){}
     ({data,error}=await q());if(!error)break;console.warn('intakes',error);await new Promise(r=>setTimeout(r,800*(t+1)));try{await sb.auth.refreshSession();}catch(e){}}
   const html=error?`Δεν φορτώθηκε η λίστα — δοκίμασε ↻<div class="small muted" style="margin-top:4px">(${esc(error.message||String(error))})</div>`:!data.length?'Δεν έχεις στείλει ακόμα link.':intakeListHtml(data);
-  boxes.forEach(b=>b.innerHTML=html);}
+  boxes.forEach(b=>b.innerHTML=html);
+  const kt=$('kStatTxt');if(kt){if(error)kt.textContent='Δεν φορτώθηκε — πάτα για να ξαναδοκιμάσεις';else{const now=new Date(),c={d:0,w:0,x:0};(data||[]).forEach(r=>r.used_at?c.d++:r.revoked?0:new Date(r.expires_at)<now?c.x++:c.w++);
+    kt.innerHTML=data&&data.length?`✅ ${c.d} συμπλήρωσαν · ⏳ ${c.w} σε αναμονή · ⌛ ${c.x} έληξαν`:'Δεν έχεις στείλει ακόμα link';}}}
+function openLinks(){$('lnList').textContent='Φόρτωση…';INTAKE_ALL=false;openM('mLinks');loadIntakes();}
 function intakeListHtml(data){const now=new Date(),D=x=>new Date(x),dt=x=>`${fmtD(isoOf(D(x)))} ${D(x).toLocaleTimeString('el-GR',{hour:'2-digit',minute:'2-digit'})}`;
   const stOf=r=>r.used_at?'done':r.revoked?'rev':D(r.expires_at)<now?'exp':'wait';
   const cnt={done:0,wait:0,exp:0,rev:0};data.forEach(r=>cnt[stOf(r)]++);
@@ -2559,11 +2570,11 @@ function intakeListHtml(data){const now=new Date(),D=x=>new Date(x),dt=x=>`${fmt
     const resend=(st==='exp'||st==='rev')&&c?`<button class="btn sm ghost" onclick="intakeResend('${esc(r.client_id)}')">↻ Νέο</button>`:'';
     return `<div class="list-item" style="display:flex;gap:8px;align-items:center${st==='exp'||st==='rev'?';opacity:.75':''}"><div style="flex:1;min-width:0"><b>${esc(name)}</b> <span class="small muted">· ${what}</span>
         <div class="small">${line}</div><div class="small muted">Στάλθηκε ${dt(r.created_at)}</div></div>
-      ${st==='wait'?`<button class="btn sm ghost" onclick="closeM('mKiosk');openIntake({token:'${r.token}',cid:'${esc(r.client_id)}',label:${esc(JSON.stringify(r.label||''))},expires_at:'${r.expires_at}',sections:${esc(JSON.stringify(r.sections))}})">Link</button><button class="btn sm ghost" style="color:var(--danger)" onclick="revokeIntake('${r.token}')">Ακύρωση</button>`:''}
-      ${st==='done'&&c?`<button class="btn sm ghost" onclick="closeM('mIntake');closeM('mKiosk');viewClient('${esc(r.client_id)}')">Καρτέλα</button>`:''}${resend}</div>`;}).join('');
+      ${st==='wait'?`<button class="btn sm ghost" onclick="closeM('mKiosk');closeM('mLinks');openIntake({token:'${r.token}',cid:'${esc(r.client_id)}',label:${esc(JSON.stringify(r.label||''))},expires_at:'${r.expires_at}',sections:${esc(JSON.stringify(r.sections))}})">Link</button><button class="btn sm ghost" style="color:var(--danger)" onclick="revokeIntake('${r.token}')">Ακύρωση</button>`:''}
+      ${st==='done'&&c?`<button class="btn sm ghost" onclick="closeM('mIntake');closeM('mKiosk');closeM('mLinks');viewClient('${esc(r.client_id)}')">Καρτέλα</button>`:''}${resend}</div>`;}).join('');
   const more=!INTAKE_ALL&&data.length>=15?`<button class="btn sm ghost" style="width:100%;margin-top:6px" onclick="INTAKE_ALL=true;loadIntakes()">Δείξε όλα</button>`:'';
   return head+rows+more;}
-function intakeResend(cid){const sel=$('kWho');if(!$('mKiosk').classList.contains('open')){closeM('mIntake');openKioskStart(cid);return;}
+function intakeResend(cid){const sel=$('kWho');closeM('mLinks');if(!$('mKiosk').classList.contains('open')){closeM('mIntake');openKioskStart(cid);return;}
   if(sel){sel.value=cid;if(sel.value!==cid)return toast('Ο πελάτης δεν βρέθηκε στη λίστα');}makeIntake();}
 async function revokeIntake(t){if(!await ask('Να ακυρωθεί το link; Ο πελάτης δεν θα μπορεί πια να το ανοίξει.',{title:'Ακύρωση link',ok:'Ακύρωση link'}))return;
   const {error}=await sb.from('hs_intakes').update({revoked:true}).eq('token',t);if(error)return toast('Σφάλμα: '+error.message);toast('Το link ακυρώθηκε');loadIntakes();}
