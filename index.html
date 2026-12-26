@@ -526,6 +526,11 @@ td .btn{padding:5px 10px;font-size:12px} td.right{white-space:nowrap}
   <div class="kpi" id="finKpi"></div>
   <div class="tabs2 fin"><button id="finTabIn" class="active" onclick="finTab='in';renderFin()">Έσοδα</button><button id="finTabOut" onclick="finTab='out';renderFin()">Έξοδα</button></div>
   <div id="finIn">
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3 style="margin:0">Άλλα έσοδα μήνα</h3><button class="btn sm primary" onclick="openInc()">＋ Έσοδο</button></div>
+    <div class="small muted" style="margin-top:4px">Έσοδα εκτός συνεδριών — π.χ. συνεργασίες, σεμινάρια, πωλήσεις.</div>
+    <div id="incList" style="margin-top:8px"></div>
+  </div>
   <div class="card"><h3>Ανά πελάτη</h3><div id="finByClient"></div></div>
   <div class="card"><h3>⚠️ Απλήρωτες συνεδρίες (όλες)</h3><div id="finUnpaid"></div></div>
   <div class="card"><h3>Έσοδα & έξοδα · 12 μήνες</h3><div id="finMonths"></div></div>
@@ -761,6 +766,27 @@ td .btn{padding:5px 10px;font-size:12px} td.right{white-space:nowrap}
     <div class="row" style="margin-top:14px;justify-content:space-between">
       <button class="btn danger ghost" id="eDelete" onclick="deleteExp()" style="display:none">Διαγραφή</button>
       <div class="row"><button class="btn" onclick="closeM('mExp')">Άκυρο</button><button class="btn primary" onclick="saveExp()">Αποθήκευση</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="mInc" onclick="if(event.target===this)closeM('mInc')">
+  <div class="modal" style="max-width:460px">
+    <div class="head"><h2 id="mIncTitle">Νέο έσοδο</h2><button class="btn sm ghost" onclick="closeM('mInc')">✕</button></div>
+    <input type="hidden" id="iId">
+    <div class="grid2">
+      <div><label>Ημερομηνία</label><input id="iDate" type="date"></div>
+      <div><label>Ποσό (€)</label><input id="iAmt" type="number" step="0.01" min="0" inputmode="decimal"></div>
+    </div>
+    <label>Κατηγορία</label><select id="iCat"><option>Συνεργασία / Αμοιβή</option><option>Μισθός</option><option>Σεμινάρια / Διδασκαλία</option><option>Πώληση προϊόντων</option><option>Ενοικίαση χώρου / εξοπλισμού</option><option>Επιδότηση / Επιστροφή</option><option>Άλλο</option></select>
+    <div class="grid2">
+      <div><label>Τρόπος πληρωμής</label><select id="iPay"><option>Μετρητά</option><option>Τραπεζικά</option><option>IRIS</option><option>Κάρτα</option></select></div>
+      <div><label>Παραστατικό</label><select id="iDoc"><option>Απόδειξη</option><option>Τιμολόγιο</option><option>Χωρίς</option></select></div>
+    </div>
+    <label>Από ποιον / Σημείωση</label><input id="iNote" placeholder="π.χ. Γυμναστήριο X — Δεκέμβριος">
+    <div class="row" style="margin-top:14px;justify-content:space-between">
+      <button class="btn danger ghost" id="iDelete" onclick="deleteInc()" style="display:none">Διαγραφή</button>
+      <div class="row"><button class="btn" onclick="closeM('mInc')">Άκυρο</button><button class="btn primary" onclick="saveInc()">Αποθήκευση</button></div>
     </div>
   </div>
 </div>
@@ -1001,7 +1027,7 @@ const KEY=DEMO_MODE?'hs_demo_v1':'therapy_app_v1';
 let DB=load();
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.clients)return d;}catch(e){}
   return {clients:[],sessions:[],packages:[],settings:{name:'',fee:50,dur:50,tpl:'',msg:'sms',pin:'',theme:'auto',lastBackup:'',afm:'',doy:'',prof:'',lic:'',seat:'',rcptNo:1,vat:true,noShow:false,localHol:true}};}
-if(!DB.packages)DB.packages=[];if(!DB.docs)DB.docs=[];if(!DB.expenses)DB.expenses=[];
+if(!DB.packages)DB.packages=[];if(!DB.docs)DB.docs=[];if(!DB.expenses)DB.expenses=[];if(!DB.incomes)DB.incomes=[];
 let _saveWarned=false;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){if(!_saveWarned){_saveWarned=true;setTimeout(()=>toast('⚠️ Ο browser δεν αποθηκεύει δεδομένα εδώ — κάνε export'),300);}}}
 
@@ -1653,16 +1679,18 @@ function printRcpt(){document.body.classList.add('rcpt-mode');window.print();set
 
 /* ---- EXPORT ΛΟΓΙΣΤΗ ---- */
 async function exportYear(){const y=await askText('Έτος για τον λογιστή',String(new Date().getFullYear()),{ok:'Export'});if(!y)return;
-  const rows=[['ΜΗΝΑΣ','ΣΥΝΕΔΡΙΕΣ','ΕΣΟΔΑ ΣΥΝΕΔΡΙΩΝ','ΕΣΟΔΑ ΠΑΚΕΤΩΝ','ΣΥΝΟΛΟ','ΕΙΣΠΡΑΧΘΕΝΤΑ ΜΕΤΡΗΤΑ','ΕΙΣΠΡΑΧΘΕΝΤΑ ΤΡΑΠΕΖΑ/IRIS/ΚΑΡΤΑ','ΕΚΚΡΕΜΗ']];let T=[0,0,0,0,0,0,0];
-  for(let m=1;m<=12;m++){const p=`${y}-${String(m).padStart(2,'0')}`;const ss=DB.sessions.filter(s=>inView(s)&&s.date.startsWith(p)&&(s.status==='done'||(s.status==='noshow'&&DB.settings.noShow)));const pk=DB.packages.filter(x=>inView(x)&&x.date.startsWith(p));
+  const rows=[['ΜΗΝΑΣ','ΣΥΝΕΔΡΙΕΣ','ΕΣΟΔΑ ΣΥΝΕΔΡΙΩΝ','ΕΣΟΔΑ ΠΑΚΕΤΩΝ','ΑΛΛΑ ΕΣΟΔΑ','ΣΥΝΟΛΟ','ΕΙΣΠΡΑΧΘΕΝΤΑ ΜΕΤΡΗΤΑ','ΕΙΣΠΡΑΧΘΕΝΤΑ ΤΡΑΠΕΖΑ/IRIS/ΚΑΡΤΑ','ΕΚΚΡΕΜΗ']];let T=[0,0,0,0,0,0,0,0];
+  for(let m=1;m<=12;m++){const p=`${y}-${String(m).padStart(2,'0')}`;const ss=DB.sessions.filter(s=>inView(s)&&s.date.startsWith(p)&&(s.status==='done'||(s.status==='noshow'&&DB.settings.noShow)));const pk=DB.packages.filter(x=>inView(x)&&x.date.startsWith(p));const oi=(DB.incomes||[]).filter(x=>inView(x)&&x.date.startsWith(p)),oin=oi.reduce((a,x)=>a+(+x.amount||0),0);
     const inc=ss.reduce((a,s)=>a+(+s.fee||0),0),pki=pk.reduce((a,x)=>a+(+x.amount||0),0);
-    const cash=ss.filter(s=>s.paid&&s.pay==='Μετρητά').reduce((a,s)=>a+(+s.fee||0),0)+pk.filter(x=>x.pay==='Μετρητά').reduce((a,x)=>a+(+x.amount||0),0);
-    const bank=ss.filter(s=>s.paid&&['Τραπεζικά','IRIS','Κάρτα'].includes(s.pay)).reduce((a,s)=>a+(+s.fee||0),0)+pk.filter(x=>x.pay!=='Μετρητά').reduce((a,x)=>a+(+x.amount||0),0);
-    const pend=ss.filter(s=>!s.paid).reduce((a,s)=>a+(+s.fee||0),0);const r=[ss.length,inc,pki,inc+pki,cash,bank,pend];T=T.map((v,i)=>v+r[i]);
+    const cash=ss.filter(s=>s.paid&&s.pay==='Μετρητά').reduce((a,s)=>a+(+s.fee||0),0)+pk.filter(x=>x.pay==='Μετρητά').reduce((a,x)=>a+(+x.amount||0),0)+oi.filter(x=>x.pay==='Μετρητά').reduce((a,x)=>a+(+x.amount||0),0);
+    const bank=ss.filter(s=>s.paid&&['Τραπεζικά','IRIS','Κάρτα'].includes(s.pay)).reduce((a,s)=>a+(+s.fee||0),0)+pk.filter(x=>x.pay!=='Μετρητά').reduce((a,x)=>a+(+x.amount||0),0)+oi.filter(x=>x.pay!=='Μετρητά').reduce((a,x)=>a+(+x.amount||0),0);
+    const pend=ss.filter(s=>!s.paid).reduce((a,s)=>a+(+s.fee||0),0);const r=[ss.length,inc,pki,oin,inc+pki+oin,cash,bank,pend];T=T.map((v,i)=>v+r[i]);
     rows.push([new Date(y,m-1,1).toLocaleDateString('el-GR',{month:'long'}),...r]);}
   rows.push(['ΣΥΝΟΛΟ ΕΤΟΥΣ',...T]);rows.push([]);rows.push(['ΑΝΑΛΥΤΙΚΑ']);rows.push(['Ημ/νία','Πελάτης','ΑΦΜ πελάτη','Ποσό','Πληρώθηκε','Τρόπος','Αρ. απόδειξης']);
   DB.sessions.filter(s=>inView(s)&&s.date.startsWith(y)&&s.status==='done').sort((a,b)=>a.date.localeCompare(b.date)).forEach(s=>{const c=client(s.clientId);rows.push([s.date,cname(c),c?.afm||'',s.fee,s.paid?'ναι':'όχι',s.pay||'',s.rcpt||'']);});
   DB.packages.filter(x=>inView(x)&&x.date.startsWith(y)).forEach(x=>rows.push([x.date,cname(client(x.clientId))+' (πακέτο '+x.n+')',client(x.clientId)?.afm||'',x.amount,'ναι',x.pay,'']));
+  const OI=(DB.incomes||[]).filter(e=>inView(e)&&e.date.startsWith(y)).sort((a,b)=>a.date.localeCompare(b.date));
+  if(OI.length){rows.push([]);rows.push(['ΑΛΛΑ ΕΣΟΔΑ']);rows.push(['Ημ/νία','Κατηγορία','Ποσό','Τρόπος','Παραστατικό','Σημείωση']);OI.forEach(e=>rows.push([e.date,e.cat,e.amount,e.pay||'',e.doc||'',e.note||'']));rows.push(['ΣΥΝΟΛΟ ΑΛΛΩΝ ΕΣΟΔΩΝ','',OI.reduce((a,e)=>a+(+e.amount||0),0)]);}
   rows.push([]);rows.push(['ΕΞΟΔΑ']);rows.push(['Ημ/νία','Κατηγορία','Ποσό','Παραστατικό','km','Σημείωση']);
   DB.expenses.filter(e=>inView(e)&&e.date.startsWith(y)).sort((a,b)=>a.date.localeCompare(b.date)).forEach(e=>rows.push([e.date,e.cat,e.amount,e.doc,e.km||'',e.note||'']));
   rows.push(['ΣΥΝΟΛΟ ΕΞΟΔΩΝ','',DB.expenses.filter(e=>inView(e)&&e.date.startsWith(y)).reduce((a,e)=>a+e.amount,0)]);
@@ -1747,16 +1775,16 @@ function finShift(n){finM+=n;if(finM<0){finM=11;finY--}if(finM>11){finM=0;finY++
 function renderFin(){const pre=`${finY}-${String(finM+1).padStart(2,'0')}`;
   $('finTitle').textContent=new Date(finY,finM,1).toLocaleDateString('el-GR',{month:'long',year:'numeric'});
   const ms=DB.sessions.filter(s=>inView(s)&&s.date.startsWith(pre)&&billable(s));const pkM=DB.packages.filter(p=>inView(p)&&p.date.startsWith(pre)).reduce((a,p)=>a+(+p.amount||0),0);
-  const tot=ms.reduce((a,s)=>a+(+s.fee||0),0)+pkM,pd=ms.filter(s=>s.paid).reduce((a,s)=>a+(+s.fee||0),0)+pkM;
+  const inM=incSum(pre);const tot=ms.reduce((a,s)=>a+(+s.fee||0),0)+pkM+inM,pd=ms.filter(s=>s.paid).reduce((a,s)=>a+(+s.fee||0),0)+pkM+inM;
   const cancels=DB.sessions.filter(s=>inView(s)&&s.date.startsWith(pre)&&(s.status==='cancel'||s.status==='noshow')).length;
   const homes=ms.filter(s=>s.type==='home').length;const exM=DB.expenses.filter(e=>inView(e)&&e.date.startsWith(pre)).reduce((a,e)=>a+e.amount,0);
-  $('finTabIn').classList.toggle('active',finTab==='in');$('finTabOut').classList.toggle('active',finTab==='out');$('finIn').style.display=finTab==='in'?'':'none';$('finOut').style.display=finTab==='out'?'':'none';renderExp(pre);
-  $('finKpi').innerHTML=`<div class="card"><div class="v">${money(tot)}</div><div class="l">έσοδα μήνα${pkM?` (+${money(pkM)} πακέτα)`:''}</div></div><div class="card"><div class="v" style="color:var(--danger)">${money(exM)}</div><div class="l">έξοδα μήνα</div></div><div class="card"><div class="v" style="color:${tot-exM>=0?'var(--ok)':'var(--danger)'}">${money(tot-exM)}</div><div class="l">καθαρό</div></div><div class="card"><div class="v">${money(pd)}</div><div class="l">εισπραχθέντα</div></div><div class="card"><div class="v" style="color:${tot-pd?'var(--warn)':'var(--brand)'}">${money(tot-pd)}</div><div class="l">εκκρεμούν</div></div><div class="card"><div class="v">${ms.length}</div><div class="l">συνεδρίες (${homes} κατ' οίκον)</div></div><div class="card"><div class="v">${cancels}</div><div class="l">ακυρώσεις / no-show</div></div>`;
+  $('finTabIn').classList.toggle('active',finTab==='in');$('finTabOut').classList.toggle('active',finTab==='out');$('finIn').style.display=finTab==='in'?'':'none';$('finOut').style.display=finTab==='out'?'':'none';renderExp(pre);renderInc(pre);
+  $('finKpi').innerHTML=`<div class="card"><div class="v">${money(tot)}</div><div class="l">έσοδα μήνα${pkM?` (+${money(pkM)} πακέτα)`:''}${inM?` (+${money(inM)} άλλα)`:''}</div></div><div class="card"><div class="v" style="color:var(--danger)">${money(exM)}</div><div class="l">έξοδα μήνα</div></div><div class="card"><div class="v" style="color:${tot-exM>=0?'var(--ok)':'var(--danger)'}">${money(tot-exM)}</div><div class="l">καθαρό</div></div><div class="card"><div class="v">${money(pd)}</div><div class="l">εισπραχθέντα</div></div><div class="card"><div class="v" style="color:${tot-pd?'var(--warn)':'var(--brand)'}">${money(tot-pd)}</div><div class="l">εκκρεμούν</div></div><div class="card"><div class="v">${ms.length}</div><div class="l">συνεδρίες (${homes} κατ' οίκον)</div></div><div class="card"><div class="v">${cancels}</div><div class="l">ακυρώσεις / no-show</div></div>`;
   const by={};ms.forEach(s=>{by[s.clientId]=by[s.clientId]||{n:0,t:0,p:0};by[s.clientId].n++;by[s.clientId].t+=+s.fee||0;if(s.paid)by[s.clientId].p+=+s.fee||0;});
   $('finByClient').innerHTML=Object.keys(by).length?`<table><tr><th>Πελάτης</th><th>Συν.</th><th class="right">Σύνολο</th><th class="right">Εκκρεμεί</th></tr>${Object.entries(by).sort((a,b)=>b[1].t-a[1].t).map(([id,v])=>`<tr><td><a href="#" onclick="viewClient('${id}','fin');return false">${esc(cname(client(id)))}</a></td><td>${v.n}</td><td class="right">${money(v.t)}</td><td class="right">${v.t-v.p?'<span class="pill warn">'+money(v.t-v.p)+'</span>':'—'}</td></tr>`).join('')}</table>`:'<div class="empty small">Τίποτα αυτόν τον μήνα.</div>';
   const un=DB.sessions.filter(s=>billable(s)&&!s.paid&&inView(s)).sort((a,b)=>a.date.localeCompare(b.date));
   $('finUnpaid').innerHTML=un.length?`<table><tr><th>Ημ/νία</th><th>Πελάτης</th><th class="right">Ποσό</th><th></th></tr>${un.map(s=>`<tr><td>${fmtD(s.date)}</td><td>${esc(cname(client(s.clientId)))}</td><td class="right">${money(s.fee)}</td><td class="right"><button class="btn sm" onclick="quickPaid('${s.id}')">€ Πληρώθηκε</button></td></tr>`).join('')}<tr><td colspan="2"><b>Σύνολο</b></td><td class="right"><b>${money(un.reduce((a,s)=>a+(+s.fee||0),0))}</b></td><td></td></tr></table>`:'<div class="empty small">Όλα εξοφλημένα 🎉</div>';
-  const months=[];for(let i=11;i>=0;i--){const d=new Date(finY,finM-i,1);const p=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;const v=DB.sessions.filter(s=>inView(s)&&s.date.startsWith(p)&&s.status==='done');months.push({l:d.toLocaleDateString('el-GR',{month:'short',year:'2-digit'}),t:v.reduce((a,s)=>a+(+s.fee||0),0),n:v.length});}
+  const months=[];for(let i=11;i>=0;i--){const d=new Date(finY,finM-i,1);const p=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;const v=DB.sessions.filter(s=>inView(s)&&s.date.startsWith(p)&&s.status==='done');months.push({l:d.toLocaleDateString('el-GR',{month:'short',year:'2-digit'}),t:v.reduce((a,s)=>a+(+s.fee||0),0)+incSum(p),n:v.length});}
   const mx=Math.max(1,...months.map(m=>m.t));
   $('finMonths').innerHTML=`<div style="display:flex;gap:4px;align-items:flex-end;height:120px">${months.map(m=>`<div style="flex:1;text-align:center" title="${m.l}: ${money(m.t)} (${m.n})"><div style="background:var(--brand);border-radius:4px 4px 0 0;height:${Math.round(m.t/mx*90)}px;margin:0 auto;opacity:${m.t?1:.2}"></div><div class="small muted" style="font-size:10px">${m.l}</div></div>`).join('')}</div>`;
 }
@@ -1862,6 +1890,18 @@ function renderExp(pre){const ms=DB.expenses.filter(e=>inView(e)&&e.date.startsW
   const by={};ms.forEach(e=>by[e.cat]=(by[e.cat]||0)+e.amount);const mx=Math.max(1,...Object.values(by));
   $('expByCat').innerHTML=Object.keys(by).length?Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="row" style="justify-content:space-between;margin:4px 0"><span class="small">${esc(c)}</span><span class="small"><b>${money(v)}</b></span></div><div style="height:6px;background:var(--brand-soft);border-radius:3px;margin-bottom:6px"><div style="width:${Math.round(v/mx*100)}%;height:6px;background:var(--brand);border-radius:3px"></div></div>`).join(''):'<div class="empty small">—</div>';}
 
+/* ---- ΑΛΛΑ ΕΣΟΔΑ (εκτός συνεδριών) ---- */
+const incSum=pre=>(DB.incomes||[]).filter(e=>inView(e)&&e.date.startsWith(pre)).reduce((a,e)=>a+(+e.amount||0),0);
+function openInc(id){const e=id?DB.incomes.find(x=>x.id===id):null;$('mIncTitle').textContent=e?'Επεξεργασία εσόδου':'Νέο έσοδο';$('iDelete').style.display=e?'':'none';
+  const pre=`${finY}-${String(finM+1).padStart(2,'0')}`,td=isoOf(new Date());
+  $('iId').value=e?.id||'';$('iDate').value=e?.date||(td.startsWith(pre)?td:pre+'-01');$('iAmt').value=e?e.amount:'';$('iCat').value=e?.cat||'Συνεργασία / Αμοιβή';$('iPay').value=e?.pay||'Τραπεζικά';$('iDoc').value=e?.doc||'Απόδειξη';$('iNote').value=e?.note||'';openM('mInc');}
+function saveInc(){const id=$('iId').value||uid();const amt=+$('iAmt').value;if(!(amt>0))return toast('Βάλε ποσό');if(!DB.incomes)DB.incomes=[];const e=DB.incomes.find(x=>x.id===id)||{id};
+  Object.assign(e,{by:e.by||defBy(),date:$('iDate').value||isoOf(new Date()),amount:Math.round(amt*100)/100,cat:$('iCat').value,pay:$('iPay').value,doc:$('iDoc').value,note:$('iNote').value.trim()});
+  if(!DB.incomes.find(x=>x.id===id))DB.incomes.push(e);save();closeM('mInc');toast('Καταχωρήθηκε');if(view==='fin'){finTab='in';renderFin();}}
+async function deleteInc(){const id=$('iId').value;if(!await ask('Διαγραφή εσόδου;'))return;DB.incomes=DB.incomes.filter(x=>x.id!==id);save();closeM('mInc');renderFin();}
+function renderInc(pre){const box=$('incList');if(!box)return;const ms=(DB.incomes||[]).filter(e=>inView(e)&&e.date.startsWith(pre)).sort((a,b)=>b.date.localeCompare(a.date));
+  box.innerHTML=ms.length?`<table><tr><th>Ημ/νία</th><th>Κατηγορία</th><th>Σημείωση</th><th class="right">Ποσό</th></tr>${ms.map(e=>`<tr style="cursor:pointer" onclick="openInc('${e.id}')"><td>${fmtD(e.date).slice(0,5)}</td><td>${esc(e.cat)} <span class="small muted">${esc(e.pay||'')}</span></td><td class="small muted">${esc(e.note||'')}${e.doc==='Χωρίς'?' <span class="pill gray">χωρίς παραστατικό</span>':''}</td><td class="right">${money(e.amount)}</td></tr>`).join('')}<tr><td colspan="3"><b>Σύνολο</b></td><td class="right"><b>${money(ms.reduce((a,e)=>a+(+e.amount||0),0))}</b></td></tr></table>`:'<div class="empty small">Κανένα άλλο έσοδο αυτόν τον μήνα.</div>';}
+
 /* ---- ΡΥΘΜΙΣΕΙΣ ---- */
 function renderSet(){const s=DB.settings;$('sName').value=s.name||'';$('sFee').value=s.fee;$('sDur').value=s.dur;$('sTpl').value=s.tpl||'';$('sMsg').value=s.msg||'sms';if($('sNav'))$('sNav').value=navApp();
   $('sNoShow').checked=!!s.noShow;$('sLocalHol').checked=s.localHol!==false;$('sBase').value=s.base||'';$('sBaseLL').value=s.baseManual&&s.baseLL?s.baseLL.join(', '):'';$('sAfm').value=s.afm||'';$('sDoy').value=s.doy||'';$('sProf').value=s.prof||'';$('sLic').value=s.lic||'';$('sSeat').value=s.seat||'';$('sRcptNo').value=s.rcptNo||1;$('sVat').checked=s.vat!==false;
@@ -1897,7 +1937,7 @@ async function importData(txt){try{let d=JSON.parse(txt);if(!d.clients||!d.sessi
     if(!(DB.clients.length+DB.sessions.length+DB.expenses.length+(DB.packages||[]).length)){return fullRestore(d);}
     openMig({src:'json',d,files:d.files||[]});return;}
   if(!await ask(`Το αρχείο έχει ${d.clients.length} πελάτες, ${d.sessions.length} συνεδρίες${d.files?`, ${d.files.length} αρχεία`:''}. Θα ΑΝΤΙΚΑΤΑΣΤΗΣΕΙ τα τρέχοντα δεδομένα. Συνέχεια;`))return;
-  const files=d.files||[];delete d.files;delete d.demo;DB=d;if(!DB.packages)DB.packages=[];if(!DB.docs)DB.docs=[];if(!DB.expenses)DB.expenses=[];DB.settings=Object.assign(load().settings,d.settings||{});save();applyTheme();
+  const files=d.files||[];delete d.files;delete d.demo;DB=d;if(!DB.packages)DB.packages=[];if(!DB.docs)DB.docs=[];if(!DB.expenses)DB.expenses=[];if(!DB.incomes)DB.incomes=[];DB.settings=Object.assign(load().settings,d.settings||{});save();applyTheme();
   for(const x of files){const bin=atob(x.b64);const u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);await dbPut({...x,b64:undefined,blob:new Blob([u8],{type:x.type})});}
   toast('Έγινε import');render();}catch(e){toast('Μη έγκυρο αρχείο');}}
 /* πλήρης επαναφορά backup σε άδειο ιατρείο: περνούν ΟΛΑ αυτούσια (πελάτες, συνεδρίες, προπληρωμές, έγγραφα, έξοδα, ρυθμίσεις, διαδρομές, αρχεία) */
@@ -1905,7 +1945,7 @@ async function fullRestore(d){const files=(d.files||[]).filter(x=>x&&x.b64);
   if(!await ask(`Πλήρης μεταφορά στο ιατρείο σου:\n• ${d.clients.length} πελάτες\n• ${d.sessions.length} συνεδρίες\n• ${(d.packages||[]).length} προπληρωμές\n• ${(d.expenses||[]).length} έξοδα\n• ${(d.docs||[]).length} έγγραφα${files.length?`\n• ${files.length} αρχεία`:''}\n\nΌλα θα περάσουν ακριβώς όπως είναι.`,{title:'Μεταφορά δεδομένων',ok:'Μεταφορά',danger:false}))return;
   const keep={};LOCAL_SETTINGS.forEach(k=>keep[k]=DB.settings[k]);
   const nd=JSON.parse(JSON.stringify(d));delete nd.files;delete nd.demo;delete nd.demoDay;
-  ['clients','sessions','packages','docs','expenses'].forEach(k=>{if(!Array.isArray(nd[k]))nd[k]=[];});
+  ['clients','sessions','packages','docs','expenses','incomes'].forEach(k=>{if(!Array.isArray(nd[k]))nd[k]=[];});
   nd.files=[];nd.settings=Object.assign({},DB.settings,d.settings||{});LOCAL_SETTINGS.forEach(k=>{if(keep[k]!==undefined)nd.settings[k]=keep[k];});
   if(typeof CS!=='undefined')CS.noGcalUntil=Date.now()+30000;
   DB=nd;save();applyTheme();render();toast('Ανέβασμα δεδομένων…');
@@ -2036,7 +2076,7 @@ setInterval(()=>{if(view==='today'&&!document.querySelector('.modal-bg.open'))re
 const B3={yaw:-.62,pitch:.5,sel:11,data:[],hits:[],grow:1,drag:null,anim:0};
 function renderFin3D(){const box=$('finMonths');if(!box)return;const D=[];
   for(let i=11;i>=0;i--){const d=new Date(finY,finM-i,1);const p=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
-    const inc=DB.sessions.filter(s=>inView(s)&&s.date.startsWith(p)&&billable(s)).reduce((a,s)=>a+(+s.fee||0),0)+DB.packages.filter(x=>inView(x)&&x.date.startsWith(p)).reduce((a,x)=>a+(+x.amount||0),0);
+    const inc=DB.sessions.filter(s=>inView(s)&&s.date.startsWith(p)&&billable(s)).reduce((a,s)=>a+(+s.fee||0),0)+DB.packages.filter(x=>inView(x)&&x.date.startsWith(p)).reduce((a,x)=>a+(+x.amount||0),0)+incSum(p);
     const ex=DB.expenses.filter(e=>inView(e)&&e.date.startsWith(p)).reduce((a,e)=>a+e.amount,0);
     D.push({l:d.toLocaleDateString('el-GR',{month:'short'}).replace('.',''),full:d.toLocaleDateString('el-GR',{month:'long',year:'numeric'}),inc,ex,n:DB.sessions.filter(s=>inView(s)&&s.date.startsWith(p)&&billable(s)).length});}
   B3.data=D;B3.sel=11;
@@ -2116,7 +2156,7 @@ function turnDown(e){const card=e.currentTarget.querySelector('.turn-card');cons
 
 /* ---- Γρήγορη αναζήτηση / εντολές (⌘K) ---- */
 let cmdSel=0,cmdItems=[];
-const CMD_ACTIONS=[['＋','Νέα συνεδρία','Ραντεβού ή δραστηριότητα',()=>openSession()],['＋','Νέος πελάτης','Καρτέλα πελάτη',()=>openClient()],['€','Νέο έξοδο','Καύσιμα, αναλώσιμα…',()=>openExp()],
+const CMD_ACTIONS=[['＋','Νέα συνεδρία','Ραντεβού ή δραστηριότητα',()=>openSession()],['＋','Νέος πελάτης','Καρτέλα πελάτη',()=>openClient()],['€','Νέο έξοδο','Καύσιμα, αναλώσιμα…',()=>openExp()],['€','Νέο έσοδο','Συνεργασίες, σεμινάρια, πωλήσεις…',()=>openInc()],
   ['01','Σήμερα','Πρόγραμμα ημέρας',()=>go('today')],['02','Ημερολόγιο','Μήνας',()=>go('cal')],['03','Πελάτες','Λίστα',()=>go('clients')],['04','Οικονομικά','Έσοδα & έξοδα',()=>go('fin')],['05','Ρυθμίσεις','Στοιχεία, PIN, αντίγραφα',()=>go('set')],
   ['◐','Αλλαγή θέματος','Φωτεινό / σκούρο / σύστημα',()=>toggleTheme()],['⬇','Αντίγραφο ασφαλείας','Export όλων των δεδομένων',()=>exportJSON()]];
 function openCmd(){$('cmdQ').value='';cmdSel=0;renderCmd();openM('mCmd');setTimeout(()=>$('cmdQ').focus(),60);}
@@ -2137,7 +2177,7 @@ const _qd=quickDone,_qp=quickPaid;quickDone=id=>{buzz(15);_qd(id);};quickPaid=id
 
 
 /* ---- demo δεδομένα (μόνο στην προεπισκόπηση, όταν δεν υπάρχει τίποτα) ---- */
-function clearDemo(){if(DEMO_MODE)return resetDemo();DB={clients:[],sessions:[],packages:[],docs:[],expenses:[],settings:Object.assign({},DB.settings,{name:'',base:'',baseLL:null})};delete DB.demo;save();render();toast('Τα παραδείγματα καθαρίστηκαν');}
+function clearDemo(){if(DEMO_MODE)return resetDemo();DB={clients:[],sessions:[],packages:[],docs:[],expenses:[],incomes:[],settings:Object.assign({},DB.settings,{name:'',base:'',baseLL:null})};delete DB.demo;save();render();toast('Τα παραδείγματα καθαρίστηκαν');}
 function seedDemo(){const T0=isoOf(new Date()),now=new Date(),nm=now.getHours()*60+now.getMinutes();
   const tm=m=>{m=Math.round(m/15)*15;return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;};
   const C=[['Μαρία','Παπαδοπούλου','6944 120 334','Τσιμισκή 43, Θεσσαλονίκη 546 23','3ος · «Παπαδοπούλου»','Πάρκινγκ στην Αριστοτέλους','Οσφυαλγία με αντανάκλαση στο ΔΕ κάτω άκρο',45,14,4.1,'1968-08-15'],
@@ -2188,7 +2228,7 @@ const SB_URL='https://kjwnghqwynlshsuujzux.supabase.co',SB_KEY='sb_publishable_4
 const CLOUD_ON=!IN_FRAME&&!DEMO_MODE&&typeof window.supabase!=='undefined'&&!!window.supabase.createClient;
 const sb=CLOUD_ON?window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'hs-auth'}}):null;
 const META_KEY='hs_cloud_meta',BASE_KEY='hs_cloud_base';
-const SYNC_KINDS=['clients','sessions','packages','docs','expenses','files'],LOCAL_SETTINGS=['pin','theme','lastBackup'];
+const SYNC_KINDS=['clients','sessions','packages','docs','expenses','incomes','files'],LOCAL_SETTINGS=['pin','theme','lastBackup'];
 const CS={user:null,practice:null,role:null,members:[],status:'local',err:'',cursor:null,base:{},pushT:null,pullT:null,busy:false,applying:false,last:null,chan:null,timer:null};
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
@@ -2197,7 +2237,7 @@ const lsDel=k=>{try{localStorage.removeItem(k);}catch(e){}};
 const LEGACY_KEY='hs_legacy_import';
 if(CLOUD_ON&&!lsGet(META_KEY)&&!lsGet(LEGACY_KEY)&&!DB.demo&&(DB.clients.length+DB.sessions.length)>0)lsSet(LEGACY_KEY,{at:new Date().toISOString(),db:DB});
 const SET_DEF={fee:50,dur:50,msg:'sms',rcptNo:1,vat:true,noShow:false,localHol:true};
-function mergeData(d){const n={};['clients','sessions','packages','docs','expenses'].forEach(k=>{const arr=DB[k]=DB[k]||[];const ids=new Set(arr.map(x=>x.id));n[k]=0;
+function mergeData(d){const n={};['clients','sessions','packages','docs','expenses','incomes'].forEach(k=>{const arr=DB[k]=DB[k]||[];const ids=new Set(arr.map(x=>x.id));n[k]=0;
     (d[k]||[]).forEach(x=>{if(x&&x.id&&!ids.has(x.id)){arr.push(x);ids.add(x.id);n[k]++;}});});
   const s=d.settings||{};for(const k in s){if(LOCAL_SETTINGS.includes(k)||k==='lastBackup')continue;const cur=DB.settings[k],v=s[k];if(v===undefined||v===null||v==='')continue;
     if(cur===undefined||cur===null||cur===''||(k in SET_DEF&&cur===SET_DEF[k]))DB.settings[k]=v;}
@@ -2380,7 +2420,7 @@ async function setupCreate(){try{const {data,error}=await sb.rpc('hs_create_prac
 async function setupJoin(auto){const code=$('setupCode').value.trim().toUpperCase();if(!code)return authMsg('Γράψε τον κωδικό πρόσκλησης.',1);if(auto)authMsg('Είσοδος στο ιατρείο με την πρόσκληση…');
   try{const {data,error}=await sb.rpc('hs_join_practice',{p_code:code});if(error)throw error;clearInvite();hideAuth();await enterPractice(data,'member',null);toast(`Μπήκες στο ιατρείο «${data.name}»`);}catch(e){if(/bad_code/.test(e?.message||''))clearInvite();authMsg(AUTH_ERR(e),1);}}
 
-function freshDB(){const d={clients:[],sessions:[],packages:[],docs:[],expenses:[],settings:{name:'',fee:50,dur:50,tpl:'',msg:'sms',pin:'',theme:'auto',lastBackup:'',afm:'',doy:'',prof:'',lic:'',seat:'',rcptNo:1,vat:true,noShow:false,localHol:true}};d.settings.pin=DB.settings.pin;d.settings.theme=DB.settings.theme;return d;}
+function freshDB(){const d={clients:[],sessions:[],packages:[],docs:[],expenses:[],incomes:[],settings:{name:'',fee:50,dur:50,tpl:'',msg:'sms',pin:'',theme:'auto',lastBackup:'',afm:'',doy:'',prof:'',lic:'',seat:'',rcptNo:1,vat:true,noShow:false,localHol:true}};d.settings.pin=DB.settings.pin;d.settings.theme=DB.settings.theme;return d;}
 async function afterLogin(user){CS.user=user;const meta=lsGet(META_KEY);let pr=null,role=null;
   try{const {data,error}=await sb.from('hs_members').select('role,practice:hs_practices(id,name,invite_code,max_members,gcal_id,gcal_error)').eq('user_id',user.id).maybeSingle();if(error)throw error;if(data){pr=data.practice;role=data.role;}}
   catch(e){if(meta&&meta.user_id===user.id&&meta.practice){hideAuth();CS.practice=meta.practice;CS.role=meta.role;CS.cursor=meta.cursor;if(Array.isArray(meta.members))CS.members=meta.members;CS.base=lsGet(BASE_KEY)||{};setSync('offline');startSync(false);return;}
@@ -2389,7 +2429,7 @@ async function afterLogin(user){CS.user=user;const meta=lsGet(META_KEY);let pr=n
 async function enterPractice(pr,role,meta){CS.practice=pr;CS.role=role;const same=meta&&meta.practice&&meta.practice.id===pr.id&&meta.user_id===CS.user.id;if(same&&Array.isArray(meta.members)&&meta.members.length&&!(CS.members||[]).length)CS.members=meta.members;
   if(same){CS.cursor=meta.cursor;CS.base=lsGet(BASE_KEY)||{};}
   else{CS.cursor=null;CS.base={};CS.fresh=true;let count=0;try{const r=await sb.from('hs_records').select('id',{count:'exact',head:true}).eq('practice_id',pr.id).eq('deleted',false).neq('kind','settings').neq('kind','meta');count=r.count||0;}catch(e){}
-    const localHas=DB.clients.length+DB.sessions.length+DB.expenses.length;
+    const localHas=DB.clients.length+DB.sessions.length+DB.expenses.length+(DB.incomes||[]).length;
     // τα τοπικά δεν ανεβαίνουν «τυφλά»: κρατιούνται και προτείνεται συγχώνευση μετά τη λήψη του ιατρείου
     if(localHas&&!DB.demo&&!lsGet(LEGACY_KEY))lsSet(LEGACY_KEY,{at:new Date().toISOString(),db:DB});DB=freshDB();_saveLocal();}
   saveMeta();render();await startSync(!same);if(CS.role==='owner')gcalCheck(true);renderImport();setTimeout(()=>offerLegacy(false),600);}
@@ -2512,7 +2552,7 @@ async function intakeBoot(){save=function(){};document.querySelectorAll('.modal-
   if(!CLOUD_ON||typeof sb==='undefined'){$('kiosk').innerHTML=intakeCard('<h1>Δεν ήταν δυνατή η σύνδεση</h1><p class="muted">Ελέγξτε το internet και ανοίξτε ξανά το link.</p>');return;}
   let r;try{r=await sb.rpc('hs_intake_get',{p_token:INTAKE.token});}catch(e){r={error:e};}
   if(r.error){$('kiosk').innerHTML=intakeCard(`<h1>Ωχ!</h1><p class="muted" style="margin:0">${esc(inErr(r.error.message))}</p>`);return;}
-  const d=r.data;['clients','sessions','packages','docs','expenses','files'].forEach(k=>DB[k]=[]);
+  const d=r.data;['clients','sessions','packages','docs','expenses','incomes','files'].forEach(k=>DB[k]=[]);
   if(!d.is_new)DB.clients.push({...(d.client||{}),id:d.client_id,status:'active'});
   INTAKE.practice=d.practice||'';INTAKE.S={cid:d.client_id,isNew:d.is_new,info:d.sections.includes('info')||d.is_new,q:d.sections.includes('q'),done:{},at:Date.now()};
   window.scrollTo(0,0);renderKiosk();}
