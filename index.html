@@ -2540,8 +2540,12 @@ function copyText(t,msg){try{navigator.clipboard.writeText(t).then(()=>toast(msg
 let INTAKE_ALL=false;
 async function loadIntakes(){const boxes=['inList','kList'].map(id=>$(id)).filter(b=>b&&b.closest('.modal-bg')?.classList.contains('open'));
   if(!boxes.length||!(CLOUD_ON&&CS.practice))return;
-  const {data,error}=await sb.from('hs_intakes').select('token,client_id,label,sections,created_at,expires_at,used_at,revoked').eq('practice_id',CS.practice.id).order('created_at',{ascending:false}).limit(INTAKE_ALL?200:15);
-  const html=error?'Δεν φορτώθηκε η λίστα — δοκίμασε ↻':!data.length?'Δεν έχεις στείλει ακόμα link.':intakeListHtml(data);
+  const q=()=>sb.from('hs_intakes').select('token,client_id,label,sections,created_at,expires_at,used_at,revoked').eq('practice_id',CS.practice.id).order('created_at',{ascending:false}).limit(INTAKE_ALL?200:15);
+  // Μετά από ώρα στο παρασκήνιο η σύνδεση μπορεί να έχει «λήξει» — πρώτα την ανανεώνουμε, και σε αποτυχία ξαναδοκιμάζουμε
+  let data=null,error=null;
+  for(let t=0;t<3;t++){try{const {data:{session}}=await sb.auth.getSession();if(!session||session.expires_at*1000<Date.now()+60000)await sb.auth.refreshSession();}catch(e){}
+    ({data,error}=await q());if(!error)break;console.warn('intakes',error);await new Promise(r=>setTimeout(r,800*(t+1)));try{await sb.auth.refreshSession();}catch(e){}}
+  const html=error?`Δεν φορτώθηκε η λίστα — δοκίμασε ↻<div class="small muted" style="margin-top:4px">(${esc(error.message||String(error))})</div>`:!data.length?'Δεν έχεις στείλει ακόμα link.':intakeListHtml(data);
   boxes.forEach(b=>b.innerHTML=html);}
 function intakeListHtml(data){const now=new Date(),D=x=>new Date(x),dt=x=>`${fmtD(isoOf(D(x)))} ${D(x).toLocaleTimeString('el-GR',{hour:'2-digit',minute:'2-digit'})}`;
   const stOf=r=>r.used_at?'done':r.revoked?'rev':D(r.expires_at)<now?'exp':'wait';
